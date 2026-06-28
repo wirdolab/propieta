@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>propietá — Real Estate Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&display=swap"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --brand: #111111; --brand-mid: #2a2a2a; --brand-light: #F0F0F0;
+      --text: #111827; --muted: #6B7280; --border: rgba(0,0,0,0.09);
+      --bg: #fff; --bg2: #F9FAFB; --radius: 12px;
+    }
+
+    /* ── LOGO ANIMATIONS ── */
+    .logo-mark { display:block; flex-shrink:0; overflow:visible; }
+    .pupil-el {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pupil-scan 9s ease-in-out infinite;
+    }
+    @keyframes pupil-scan {
+      0%,100%  { transform: translateX(0) translateY(0); }
+      15%      { transform: translateX(2px) translateY(-1px); }
+      30%      { transform: translateX(0) translateY(0); }
+      50%      { transform: translateX(-2px) translateY(1px); }
+      65%      { transform: translateX(0) translateY(0); }
+      80%      { transform: translateX(1.5px) translateY(-0.5px); }
+    }
+    .eyelid-el {
+      transform-box: fill-box;
+      transform-origin: top center;
+      transform: scaleY(0);
+      animation: blink 7s ease-in-out infinite;
+    }
+    @keyframes blink {
+      0%, 82%, 100% { transform: scaleY(0); }
+      87%  { transform: scaleY(1.05); }
+      92%  { transform: scaleY(0); }
+    }
+    .scanline-el {
+      animation: scanline 3.5s ease-in-out infinite alternate;
+    }
+    @keyframes scanline {
+      from { transform: translateY(-4px); opacity: 0; }
+      10%  { opacity: 0.25; }
+      90%  { opacity: 0.25; }
+      to   { transform: translateY(4px); opacity: 0; }
+    }
+    .logo-mark:hover .pupil-el {
+      animation: pupil-alert 0.6s ease-in-out 1, pupil-scan 9s ease-in-out infinite 0.6s;
+    }
+    @keyframes pupil-alert {
+      0%   { transform: translateX(0); }
+      25%  { transform: translateX(3px); }
+      50%  { transform: translateX(-3px); }
+      75%  { transform: translateX(2px); }
+      100% { transform: translateX(0); }
+    }
+    .logo-ring-el {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ring-breathe 4s ease-in-out infinite;
+    }
+    @keyframes ring-breathe {
+      0%,100% { opacity: 0; transform: scale(0.9); }
+      50%     { opacity: 0.12; transform: scale(1.15); }
+    }
+    .logo-wordmark { font-family: 'Nunito', system-ui, sans-serif; font-weight: 800; font-size: 19px; letter-spacing: -0.4px; color: var(--text); }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* ── NAV ── */
+    #nav { display:flex; align-items:center; justify-content:space-between; padding:11px 24px; background:var(--bg); border-bottom:0.5px solid var(--border); flex-shrink:0; z-index:200; }
+    .logo { font-size:18px; font-weight:600; display:flex; align-items:center; gap:8px; color:var(--text); letter-spacing:-.3px; }
+    .logo-dot { width:10px; height:10px; border-radius:50%; background:var(--brand); }
+    .nav-right { display:flex; gap:10px; align-items:center; }
+    .btn { padding:8px 18px; border-radius:20px; font-size:13px; font-weight:500; cursor:pointer; border:none; transition:all .15s; }
+    .btn-brand { background:var(--brand); color:#fff; }
+    .btn-brand:hover { background:var(--brand-mid); }
+    .btn-outline { background:transparent; border:0.5px solid var(--border); color:var(--text); }
+    .btn-outline:hover { background:var(--bg2); }
+    .lang-toggle { display:flex; background:var(--bg2); border-radius:16px; padding:3px; gap:2px; }
+    .lang-btn { padding:5px 11px; border-radius:12px; font-size:12px; font-weight:500; cursor:pointer; border:none; background:transparent; color:var(--muted); transition:all .15s; }
+    .lang-btn.active { background:var(--bg); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.08); }
+
+    /* ── MAP ── */
+    #map-wrap { position:relative; flex:1; overflow:hidden; }
+    #map { width:100%; height:100%; }
+
+    /* ── SEARCH ── */
+    #search-wrap { position:absolute; top:16px; left:50%; transform:translateX(-50%); z-index:1000; width:min(520px,90vw); }
+    #search-bar { display:flex; align-items:center; gap:10px; background:var(--bg); border:0.5px solid var(--border); border-radius:28px; padding:12px 18px; box-shadow:0 4px 24px rgba(0,0,0,.12); transition:box-shadow .2s, border-color .2s; }
+    #search-bar:focus-within { box-shadow:0 6px 28px rgba(0,0,0,.16); border-color:rgba(0,0,0,.18); }
+    #search-icon { font-size:18px; color:var(--brand); flex-shrink:0; }
+    #search-input { flex:1; border:none; outline:none; background:transparent; font-size:15px; color:var(--text); min-width:0; }
+    #search-input::placeholder { color:var(--muted); }
+    #search-spinner { width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--brand); border-radius:50%; animation:spin .7s linear infinite; flex-shrink:0; display:none; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    #search-clear { background:var(--bg2); border:none; border-radius:50%; width:26px; height:26px; font-size:13px; cursor:pointer; color:var(--muted); display:none; align-items:center; justify-content:center; flex-shrink:0; }
+    #search-clear:hover { background:#e5e7eb; color:var(--text); }
+
+    /* ── SHARED DROPDOWN ── */
+    .srch-drop { display:none; position:absolute; top:calc(100% + 8px); left:0; right:0; background:var(--bg); border:0.5px solid var(--border); border-radius:20px; overflow:hidden; box-shadow:0 8px 32px rgba(0,0,0,.14); max-height:340px; overflow-y:auto; z-index:100; }
+    .srch-drop.open { display:block; }
+    .dd-section-label { padding:10px 18px 6px; font-size:10px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; border-bottom:0.5px solid var(--border); }
+    .dd-item { display:flex; align-items:center; gap:12px; padding:11px 18px; cursor:pointer; transition:background .12s; border-bottom:0.5px solid rgba(0,0,0,.04); }
+    .dd-item:last-child { border-bottom:none; }
+    .dd-item:hover, .dd-item.focused { background:var(--brand-light); }
+    .dd-icon { width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; color:var(--muted); }
+    .dd-icon-city { background:#eff6ff; color:#3b82f6; }
+    .dd-icon-street { background:#f0fdf4; color:#10b981; }
+    .dd-icon-address { background:#fef3c7; color:#f59e0b; }
+    .dd-icon-neighborhood { background:#fdf4ff; color:#8b5cf6; }
+    .dd-icon-recent { background:var(--bg2); }
+    .dd-text { flex:1; min-width:0; }
+    .dd-primary { font-size:14px; font-weight:500; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dd-secondary { font-size:12px; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dd-type { font-size:10px; font-weight:600; padding:2px 8px; border-radius:8px; flex-shrink:0; }
+    .dd-type-city { background:#dbeafe; color:#1e40af; }
+    .dd-type-street { background:#d1fae5; color:#065f46; }
+    .dd-type-address { background:#fef3c7; color:#92400e; }
+    .dd-type-neighborhood { background:#ede9fe; color:#5b21b6; }
+    .dd-empty { padding:24px 18px; text-align:center; color:var(--muted); font-size:14px; }
+    .dd-footer { padding:10px 18px; font-size:11px; color:var(--muted); text-align:center; border-top:0.5px solid var(--border); background:var(--bg2); display:flex; align-items:center; justify-content:center; gap:6px; }
+    .dd-kbd { background:var(--bg); border:0.5px solid var(--border); border-radius:4px; padding:2px 5px; font-size:10px; font-family:monospace; }
+
+    /* ── STATS ── */
+    #stats { position:absolute; top:16px; right:16px; z-index:900; background:var(--bg); border-radius:14px; padding:12px 16px; box-shadow:0 2px 16px rgba(0,0,0,.1); font-size:12px; min-width:148px; }
+    .stats-title { font-size:10px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
+    .stat-row { display:flex; align-items:center; gap:8px; padding:3px 0; }
+    .s-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    .s-lbl { color:var(--muted); flex:1; }
+    .s-n { font-weight:600; color:var(--text); }
+
+    /* ── FILTER CHIPS ── */
+    #filters { position:absolute; bottom:96px; left:16px; z-index:900; display:flex; gap:7px; flex-wrap:wrap; }
+    .chip { padding:8px 15px; border-radius:20px; font-size:12px; font-weight:500; cursor:pointer; border:none; display:flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(0,0,0,.12); transition:all .15s; }
+    .chip:hover { transform:translateY(-1px); box-shadow:0 4px 14px rgba(0,0,0,.16); }
+    .chip.off { opacity:.52; }
+    .chip i { font-size:13px; }
+    .cdot { width:8px; height:8px; border-radius:50%; }
+
+    /* ── PROPERTY CARD ── */
+    #prop-card { position:absolute; bottom:-440px; left:16px; right:16px; z-index:900; background:var(--bg); border-radius:20px; padding:20px; box-shadow:0 -4px 30px rgba(0,0,0,.14); border:0.5px solid var(--border); transition:bottom .35s cubic-bezier(.34,1.56,.64,1); }
+    #prop-card.open { bottom:16px; }
+    .pc-close { position:absolute; top:14px; right:16px; background:var(--bg2); border:none; border-radius:50%; width:28px; height:28px; font-size:14px; cursor:pointer; color:var(--muted); display:flex; align-items:center; justify-content:center; }
+    .pc-status { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:16px; font-size:12px; font-weight:500; margin-bottom:10px; }
+    .s-sell { background:#fee2e2; color:#991b1b; }
+    .s-soon { background:#fef3c7; color:#92400e; }
+    .s-rent { background:#d1fae5; color:#065f46; }
+    .s-buyer { background:#dbeafe; color:#1e40af; }
+    .s-sold { background:#f3f4f6; color:#6b7280; }
+    .pc-price { font-size:24px; font-weight:600; margin-bottom:4px; }
+    .pc-addr { font-size:13px; color:var(--muted); margin-bottom:14px; display:flex; align-items:center; gap:5px; }
+    .pc-specs { display:flex; gap:20px; padding:12px 0; border-top:0.5px solid var(--border); border-bottom:0.5px solid var(--border); margin-bottom:14px; }
+    .pc-spec { text-align:center; }
+    .pc-sv { font-size:15px; font-weight:600; }
+    .pc-sl { font-size:10px; color:var(--muted); margin-top:2px; }
+    .pc-note { background:#F5F5F5; border-radius:12px; padding:12px 14px; font-size:13px; color:#111; font-style:italic; margin-bottom:14px; border-left:3px solid var(--brand); }
+    .pc-ai { background:var(--bg2); border-radius:10px; padding:10px 12px; font-size:12px; color:var(--muted); margin-bottom:14px; display:flex; align-items:flex-start; gap:8px; }
+    .pc-actions { display:flex; gap:8px; }
+    .pc-actions button { flex:1; padding:12px; border-radius:12px; font-size:13px; font-weight:500; cursor:pointer; border:none; transition:all .15s; }
+    .pa-main { background:var(--brand); color:#fff; }
+    .pa-main:hover { background:var(--brand-mid); }
+    .pa-sec { background:var(--bg2); color:var(--text); }
+    .pa-sec:hover { background:#e5e7eb; }
+    .pa-detail { background:var(--brand-light); color:var(--brand); font-weight:600; }
+    .pa-detail:hover { background:#e0e0e0; }
+
+    /* ── LOCATION PILL ── */
+    #location-pill { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); z-index:900; background:var(--bg); border-radius:20px; padding:8px 16px; box-shadow:0 2px 16px rgba(0,0,0,.12); font-size:13px; color:var(--muted); display:flex; align-items:center; gap:7px; white-space:nowrap; border:0.5px solid var(--border); }
+    #location-pill i { color:var(--brand); font-size:15px; }
+
+    /* ── MARKERS ── */
+    .m-wrap { display:flex; flex-direction:column; align-items:center; cursor:pointer; }
+    .m-circle { width:38px; height:38px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 12px rgba(0,0,0,.2); transition:transform .15s; }
+    .m-circle:hover { transform:scale(1.1); }
+    .m-inner { width:14px; height:14px; border-radius:50%; }
+    .m-label { background:#fff; border-radius:10px; padding:3px 8px; font-size:10px; font-weight:600; margin-top:4px; box-shadow:0 1px 6px rgba(0,0,0,.14); white-space:nowrap; color:#111; }
+    .leaflet-control-zoom { border:none !important; box-shadow:0 2px 12px rgba(0,0,0,.12) !important; border-radius:12px !important; overflow:hidden; }
+    .leaflet-control-zoom a { background:var(--bg) !important; color:var(--text) !important; border:none !important; font-size:16px !important; width:36px !important; height:36px !important; line-height:36px !important; }
+    .leaflet-control-zoom a:hover { background:var(--bg2) !important; }
+    .leaflet-control-attribution { font-size:9px !important; }
+
+    /* ═══════════════════════════════════════
+       PROPERTY DETAIL OVERLAY
+    ═══════════════════════════════════════ */
+    #prop-detail { position:absolute; inset:0; z-index:1100; background:var(--bg2); overflow-y:auto; transform:translateX(100%); transition:transform .4s cubic-bezier(.25,.46,.45,.94); }
+    #prop-detail.open { transform:translateX(0); }
+    .det-nav { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; background:var(--bg); border-bottom:0.5px solid var(--border); position:sticky; top:0; z-index:10; }
+    .det-back { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); cursor:pointer; background:none; border:none; }
+    .det-back:hover { color:var(--text); }
+    .det-actions { display:flex; gap:8px; }
+    .det-icon-btn { width:34px; height:34px; border-radius:50%; border:0.5px solid var(--border); background:var(--bg); display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:15px; color:var(--muted); transition:background .12s; }
+    .det-icon-btn:hover { background:var(--bg2); color:var(--text); }
+    .det-gallery { display:grid; grid-template-columns:2fr 1fr 1fr; grid-template-rows:180px 180px; gap:4px; }
+    .det-photo { background:var(--bg2); display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; transition:filter .15s; overflow:hidden; color:rgba(0,0,0,.15); }
+    .det-photo i { font-size:48px; }
+    .det-photo.main i { font-size:72px; }
+    .det-photo:hover { filter:brightness(.9); }
+    .det-photo.main { grid-row:span 2; }
+    .photo-count-badge { position:absolute; bottom:10px; right:10px; background:rgba(0,0,0,.52); color:#fff; font-size:11px; font-weight:500; padding:4px 11px; border-radius:10px; display:flex; align-items:center; gap:5px; }
+    .live-bar { background:var(--bg); border-radius:12px; padding:10px 14px; display:flex; align-items:center; gap:10px; margin:12px 16px 0; border:0.5px solid var(--border); }
+    .live-dot { width:8px; height:8px; border-radius:50%; background:#EF4444; flex-shrink:0; animation:livepulse 1.4s infinite; }
+    @keyframes livepulse { 0%,100%{opacity:1}50%{opacity:.3} }
+    .live-text { font-size:12px; color:var(--muted); flex:1; }
+    .live-text strong { color:var(--text); }
+    .live-stats { display:flex; gap:16px; }
+    .ls-v { font-size:14px; font-weight:600; color:var(--text); }
+    .ls-l { font-size:10px; color:var(--muted); }
+    .det-body { display:grid; grid-template-columns:1fr 300px; gap:14px; padding:14px 16px 32px; }
+    @media(max-width:768px){ .det-body { grid-template-columns:1fr; } }
+    .det-card { background:var(--bg); border-radius:14px; padding:16px; border:0.5px solid var(--border); margin-bottom:12px; }
+    .det-card-title { font-size:13px; font-weight:500; color:var(--text); margin-bottom:12px; display:flex; align-items:center; gap:7px; }
+    .det-card-title i { font-size:15px; color:var(--brand); }
+    .pb-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+    .pb-price { font-size:28px; font-weight:700; color:var(--text); }
+    .pb-badge { padding:5px 12px; border-radius:16px; font-size:12px; font-weight:500; display:inline-flex; align-items:center; gap:5px; }
+    .pb-hot { background:#fee2e2; color:#991b1b; }
+    .pb-soon-badge { background:#fef3c7; color:#92400e; }
+    .pb-rent-badge { background:#d1fae5; color:#065f46; }
+    .pb-buyer-badge { background:#dbeafe; color:#1e40af; }
+    .pb-sold-badge { background:#f3f4f6; color:#6b7280; }
+    .pb-addr-line { font-size:13px; color:var(--muted); margin-bottom:12px; display:flex; align-items:center; gap:5px; }
+    .pb-specs { display:flex; padding:12px 0; border-top:0.5px solid var(--border); border-bottom:0.5px solid var(--border); margin-bottom:12px; }
+    .pb-spec { text-align:center; flex:1; }
+    .psv { font-size:15px; font-weight:600; }
+    .psl { font-size:10px; color:var(--muted); margin-top:2px; }
+    .score-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+    .score-card { background:var(--bg2); border-radius:10px; padding:10px 6px; text-align:center; }
+    .sc-num { font-size:18px; font-weight:700; }
+    .sc-lbl { font-size:10px; color:var(--muted); margin-top:3px; }
+    .feat-row { display:flex; flex-wrap:wrap; gap:7px; }
+    .feat { background:var(--brand-light); color:var(--brand); padding:5px 12px; border-radius:16px; font-size:12px; font-weight:500; display:inline-flex; align-items:center; gap:5px; }
+    .feat i { font-size:13px; }
+    .risk-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+    .risk-lbl { font-size:12px; color:var(--muted); width:130px; flex-shrink:0; display:flex; align-items:center; gap:6px; }
+    .risk-lbl i { font-size:14px; }
+    .risk-bar-wrap { flex:1; height:6px; background:var(--bg2); border-radius:3px; overflow:hidden; }
+    .risk-bar-fill { height:100%; border-radius:3px; }
+    .risk-badge { font-size:11px; font-weight:600; width:32px; text-align:right; }
+    .det-tabs { display:flex; border-bottom:0.5px solid var(--border); background:var(--bg); position:sticky; top:57px; z-index:9; overflow-x:auto; }
+    .det-tab { padding:11px 16px; font-size:13px; cursor:pointer; color:var(--muted); border-bottom:2.5px solid transparent; white-space:nowrap; transition:all .15s; flex-shrink:0; display:flex; align-items:center; gap:6px; }
+    .det-tab i { font-size:14px; }
+    .det-tab.active { color:var(--brand); font-weight:500; border-bottom-color:var(--brand); }
+    .det-pane { display:none; }
+    .det-pane.active { display:contents; }
+    .rv-item { padding:14px 0; border-bottom:0.5px solid var(--border); }
+    .rv-item:last-child { border-bottom:none; }
+    .rv-top { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+    .rv-av { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; flex-shrink:0; }
+    .rv-name { font-size:13px; font-weight:500; }
+    .rv-role { font-size:10px; padding:2px 7px; border-radius:8px; margin-left:4px; }
+    .rv-stars { color:#f59e0b; font-size:12px; }
+    .rv-date { font-size:11px; color:var(--muted); margin-left:auto; }
+    .rv-text { font-size:13px; color:var(--text); line-height:1.65; }
+    .rv-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .rv-tag { font-size:11px; padding:3px 9px; border-radius:10px; background:var(--bg2); color:var(--muted); display:inline-flex; align-items:center; gap:4px; }
+    .rv-tag i { font-size:12px; }
+    .rv-helpful { font-size:11px; color:var(--muted); margin-top:8px; display:flex; align-items:center; gap:10px; }
+    .timeline { padding-left:6px; }
+    .tl-item { display:flex; gap:14px; padding:10px 0; position:relative; }
+    .tl-item:not(:last-child)::before { content:''; position:absolute; left:12px; top:30px; bottom:0; width:1px; background:var(--border); }
+    .tl-dot { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; margin-top:1px; }
+    .tl-dot i { font-size:13px; }
+    .tl-year { font-size:11px; font-weight:600; color:var(--muted); }
+    .tl-event { font-size:13px; color:var(--text); margin-top:2px; }
+    .tl-detail { font-size:11px; color:var(--muted); margin-top:3px; }
+    .ig-row { display:flex; align-items:center; gap:10px; margin-bottom:9px; }
+    .ig-lbl { font-size:12px; color:var(--muted); width:90px; flex-shrink:0; }
+    .ig-bar-wrap { flex:1; height:6px; background:var(--bg2); border-radius:3px; overflow:hidden; }
+    .ig-bar-fill { height:100%; border-radius:3px; }
+    .ig-count { font-size:12px; font-weight:600; color:var(--text); width:28px; text-align:right; }
+    .bid-card { background:var(--bg); border:1.5px solid var(--brand); border-radius:14px; padding:16px; margin-bottom:12px; }
+    .bid-title { font-size:13px; font-weight:500; margin-bottom:12px; display:flex; align-items:center; gap:6px; }
+    .bid-price { font-size:24px; font-weight:700; color:var(--brand); margin-bottom:3px; }
+    .bid-sub { font-size:11px; color:var(--muted); margin-bottom:12px; }
+    .bid-data { background:var(--bg2); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+    .bd-row { display:flex; justify-content:space-between; font-size:12px; padding:3px 0; }
+    .bd-lbl { color:var(--muted); }
+    .bd-val { font-weight:500; }
+    .bid-countdown { background:#fff8e1; border-radius:10px; padding:10px; text-align:center; margin-bottom:12px; border:0.5px solid #fde68a; }
+    .bc-lbl { font-size:10px; font-weight:600; color:#92400e; text-transform:uppercase; letter-spacing:.5px; }
+    .bc-time { font-size:22px; font-weight:700; color:#92400e; margin-top:3px; font-variant-numeric:tabular-nums; }
+    .offer-row { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); margin-bottom:12px; }
+    .offer-avs { display:flex; }
+    .offer-av { width:24px; height:24px; border-radius:50%; border:2px solid var(--bg); margin-left:-6px; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:700; color:#fff; }
+    .offer-avs .offer-av:first-child { margin-left:0; }
+    .btn-full { width:100%; padding:12px; border-radius:12px; font-size:14px; font-weight:500; cursor:pointer; border:none; transition:all .15s; margin-bottom:8px; display:flex; align-items:center; justify-content:center; gap:7px; }
+    .bf-brand { background:var(--brand); color:#fff; }
+    .bf-brand:hover { background:var(--brand-mid); }
+    .bf-outline { background:transparent; border:0.5px solid var(--border); color:var(--text); }
+    .bf-outline:hover { background:var(--bg2); }
+    .ai-insight { background:var(--brand-light); border-radius:12px; padding:14px; border:0.5px solid rgba(0,0,0,.1); margin-bottom:12px; }
+    .ai-insight-title { font-size:12px; font-weight:500; color:var(--brand); margin-bottom:8px; display:flex; align-items:center; gap:5px; }
+    .ai-insight-item { font-size:12px; color:var(--text); padding:3px 0; display:flex; gap:7px; }
+    .ai-insight-item::before { content:'→'; color:var(--brand); flex-shrink:0; }
+
+    /* ═══════════════════════════════════════
+       LISTING WIZARD MODAL
+    ═══════════════════════════════════════ */
+    #list-wizard { position:absolute; inset:0; z-index:1200; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; }
+    #list-wizard.open { display:flex; }
+    .wizard-sheet { background:var(--bg); border-radius:24px 24px 0 0; width:100%; max-width:640px; max-height:92vh; overflow-y:auto; padding:0 0 24px; position:relative; }
+    .wizard-handle { width:36px; height:4px; background:var(--border); border-radius:2px; margin:12px auto; }
+    .wizard-header { padding:4px 20px 16px; border-bottom:0.5px solid var(--border); }
+    .wizard-title { font-size:17px; font-weight:600; color:var(--text); }
+    .wizard-sub { font-size:12px; color:var(--muted); margin-top:3px; }
+    .wizard-close { position:absolute; top:16px; right:16px; background:var(--bg2); border:none; border-radius:50%; width:30px; height:30px; font-size:16px; cursor:pointer; color:var(--muted); display:flex; align-items:center; justify-content:center; }
+    .step-bar { display:flex; align-items:center; padding:16px 20px 0; overflow-x:auto; }
+    .step-dot { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; border:2px solid var(--border); color:var(--muted); background:var(--bg); flex-shrink:0; transition:all .2s; }
+    .step-dot.done { background:var(--brand); color:#fff; border-color:var(--brand); }
+    .step-dot.active { border-color:var(--brand); color:var(--brand); }
+    .step-line { flex:1; height:1.5px; background:var(--border); min-width:16px; }
+    .step-line.done { background:var(--brand); }
+    .step-label { font-size:11px; color:var(--muted); text-align:center; padding:6px 20px 0; }
+    .step-label span { color:var(--brand); font-weight:500; }
+    .wiz-body { padding:20px; }
+    .form-group { margin-bottom:16px; }
+    .form-label { display:block; font-size:12px; font-weight:500; color:var(--muted); margin-bottom:6px; }
+    .form-input { width:100%; padding:11px 14px; border:0.5px solid var(--border); border-radius:12px; font-size:14px; color:var(--text); background:var(--bg); outline:none; transition:border-color .15s; }
+    .form-input:focus { border-color:var(--brand); }
+    .form-select { appearance:none; }
+    .form-textarea { resize:vertical; min-height:80px; }
+    .form-2col { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .type-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .type-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .type-opt { padding:12px 8px; border:0.5px solid var(--border); border-radius:12px; text-align:center; cursor:pointer; transition:all .15s; font-size:12px; color:var(--text); }
+    .type-opt:hover { border-color:var(--brand); background:var(--brand-light); }
+    .type-opt.sel { border-color:var(--brand); background:var(--brand-light); color:var(--brand); font-weight:500; }
+    .type-opt i { display:block; font-size:22px; margin-bottom:6px; color:inherit; }
+    .type-opt.sel i { color:var(--brand); }
+    .feat-toggle { display:flex; flex-wrap:wrap; gap:7px; }
+    .feat-toggle .feat-chip { padding:7px 13px; border:0.5px solid var(--border); border-radius:20px; font-size:12px; cursor:pointer; transition:all .15s; display:inline-flex; align-items:center; gap:5px; color:var(--muted); background:var(--bg); }
+    .feat-toggle .feat-chip:hover { border-color:var(--brand); color:var(--brand); }
+    .feat-toggle .feat-chip.sel { border-color:var(--brand); background:var(--brand-light); color:var(--brand); font-weight:500; }
+    .feat-toggle .feat-chip i { font-size:13px; }
+    .ai-suggest-btn { background:var(--brand-light); border-radius:10px; padding:10px 12px; font-size:12px; color:var(--brand); margin-top:7px; cursor:pointer; display:flex; align-items:center; gap:7px; border:0.5px solid rgba(0,0,0,.12); width:100%; text-align:left; }
+    .photo-upload-area { border:1.5px dashed var(--border); border-radius:12px; padding:28px; text-align:center; cursor:pointer; transition:all .15s; }
+    .photo-upload-area:hover { border-color:var(--brand); background:var(--brand-light); }
+    .pu-icon { font-size:36px; color:var(--muted); margin-bottom:10px; }
+    .pu-title { font-size:14px; font-weight:500; color:var(--text); margin-bottom:4px; }
+    .pu-sub { font-size:12px; color:var(--muted); }
+    .disclosure-item { display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:0.5px solid var(--border); }
+    .disclosure-item:last-child { border-bottom:none; }
+    .di-check { width:20px; height:20px; border-radius:5px; border:1.5px solid var(--border); flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; margin-top:1px; font-size:12px; color:transparent; transition:all .15s; }
+    .di-check.checked { background:var(--brand); border-color:var(--brand); color:#fff; }
+    .di-text { font-size:12px; color:var(--text); line-height:1.5; }
+    .di-text strong { color:var(--text); font-weight:500; display:block; margin-bottom:2px; }
+    .review-preview { background:var(--bg2); border-radius:12px; padding:14px; margin-bottom:14px; }
+    .rp-row { display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:0.5px solid var(--border); }
+    .rp-row:last-child { border-bottom:none; }
+    .rp-lbl { color:var(--muted); }
+    .rp-val { font-weight:500; color:var(--text); }
+    .trust-badge { display:flex; align-items:center; gap:8px; background:var(--brand-light); border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:12px; color:var(--brand); }
+    .trust-badge i { font-size:22px; flex-shrink:0; }
+    .wizard-nav { display:flex; gap:10px; padding:0 20px; }
+    .wn-back { flex:1; padding:13px; border-radius:12px; border:0.5px solid var(--border); background:transparent; font-size:14px; cursor:pointer; color:var(--text); }
+    .wn-next { flex:2; padding:13px; border-radius:12px; background:var(--brand); color:#fff; font-size:14px; font-weight:500; cursor:pointer; border:none; display:flex; align-items:center; justify-content:center; gap:6px; }
+    .wn-next:hover { background:var(--brand-mid); }
+    .wiz-step { display:none; }
+    .wiz-step.active { display:block; }
+
+    /* ── WIZARD ADDR AUTOCOMPLETE ── */
+    .wiz-addr-wrap { position:relative; }
+    #wiz-addr-drop { top:calc(100% + 6px); border-radius:16px; }
+
+    /* ═══════════════════════════════════════
+       PROS PANEL
+    ═══════════════════════════════════════ */
+    #pros-panel { position:absolute; inset:0; z-index:1100; background:var(--bg2); overflow-y:auto; transform:translateX(100%); transition:transform .4s cubic-bezier(.25,.46,.45,.94); }
+    #pros-panel.open { transform:translateX(0); }
+    .pros-nav { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; background:var(--bg); border-bottom:0.5px solid var(--border); position:sticky; top:0; z-index:10; }
+    .pros-back { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); cursor:pointer; background:none; border:none; }
+    .pros-back:hover { color:var(--text); }
+    .pros-header { padding:20px 20px 0; }
+    .pros-title { font-size:22px; font-weight:700; color:var(--text); }
+    .pros-sub { font-size:13px; color:var(--muted); margin-top:4px; }
+    .pros-search { display:flex; align-items:center; gap:10px; background:var(--bg); border:0.5px solid var(--border); border-radius:20px; padding:10px 16px; margin:14px 0 0; }
+    .pros-search input { flex:1; border:none; outline:none; font-size:14px; color:var(--text); background:transparent; }
+    .pros-search input::placeholder { color:var(--muted); }
+    .pros-filter-tabs { display:flex; gap:8px; padding:14px 20px; overflow-x:auto; border-bottom:0.5px solid var(--border); }
+    .pro-filter-chip { padding:7px 16px; border-radius:20px; font-size:12px; font-weight:500; cursor:pointer; border:0.5px solid var(--border); background:var(--bg); color:var(--muted); white-space:nowrap; transition:all .15s; display:flex; align-items:center; gap:6px; }
+    .pro-filter-chip i { font-size:13px; }
+    .pro-filter-chip.active { background:var(--brand); color:#fff; border-color:var(--brand); }
+    .pro-filter-chip:hover:not(.active) { border-color:var(--brand); color:var(--brand); }
+    .pros-sort { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; }
+    .pros-count { font-size:13px; color:var(--muted); }
+    .pros-sort-sel { font-size:12px; color:var(--text); border:0.5px solid var(--border); border-radius:10px; padding:5px 10px; background:var(--bg); cursor:pointer; display:flex; align-items:center; gap:5px; }
+    .pros-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px,1fr)); gap:12px; padding:0 20px 24px; }
+    .pro-card { background:var(--bg); border-radius:16px; border:0.5px solid var(--border); padding:18px; cursor:pointer; transition:all .18s; position:relative; }
+    .pro-card:hover { border-color:var(--brand); box-shadow:0 4px 20px rgba(0,0,0,.1); transform:translateY(-1px); }
+    .pro-card-top { display:flex; gap:14px; margin-bottom:14px; }
+    .pro-avatar { width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700; color:#fff; flex-shrink:0; position:relative; }
+    .pro-verified { position:absolute; bottom:0; right:0; width:18px; height:18px; background:var(--brand); border-radius:50%; border:2px solid var(--bg); display:flex; align-items:center; justify-content:center; }
+    .pro-verified i { font-size:9px; color:#fff; }
+    .pro-info { flex:1; min-width:0; }
+    .pro-name { font-size:15px; font-weight:600; color:var(--text); display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+    .pro-type-badge { font-size:10px; font-weight:600; padding:3px 8px; border-radius:8px; white-space:nowrap; }
+    .pro-type-realtor { background:#dbeafe; color:#1e40af; }
+    .pro-type-pm { background:#d1fae5; color:#065f46; }
+    .pro-type-lender { background:#fef3c7; color:#92400e; }
+    .pro-type-agent { background:#f3e8ff; color:#7c3aed; }
+    .pro-company { font-size:12px; color:var(--muted); margin-top:2px; display:flex; align-items:center; gap:4px; }
+    .pro-stars { display:flex; align-items:center; gap:5px; margin-top:5px; }
+    .pro-star-val { font-size:13px; font-weight:600; color:var(--text); }
+    .pro-star-icons { color:#f59e0b; font-size:12px; letter-spacing:1px; }
+    .pro-reviews-n { font-size:12px; color:var(--muted); }
+    .pro-nhood { font-size:11px; font-weight:600; color:var(--brand); background:var(--brand-light); padding:2px 8px; border-radius:8px; position:absolute; top:14px; right:14px; display:flex; align-items:center; gap:4px; }
+    .pro-stats { display:flex; gap:0; border-top:0.5px solid var(--border); border-bottom:0.5px solid var(--border); margin-bottom:12px; }
+    .pro-stat { flex:1; text-align:center; padding:8px 4px; }
+    .pro-stat:not(:last-child) { border-right:0.5px solid var(--border); }
+    .pro-sv { font-size:14px; font-weight:600; color:var(--text); }
+    .pro-sl { font-size:10px; color:var(--muted); margin-top:1px; }
+    .pro-spec-tags { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:12px; }
+    .pro-tag { font-size:11px; padding:3px 9px; border-radius:10px; background:var(--bg2); color:var(--muted); display:inline-flex; align-items:center; gap:4px; }
+    .pro-tag i { font-size:12px; }
+    .pro-quote { font-size:12px; color:var(--text); line-height:1.6; font-style:italic; padding:10px 12px; background:#F5F5F5; border-radius:10px; border-left:3px solid var(--brand); margin-bottom:12px; }
+    .pro-response { font-size:11px; color:var(--muted); display:flex; align-items:center; gap:5px; margin-bottom:12px; }
+    .pro-response i { font-size:12px; color:#10b981; }
+    .pro-actions { display:flex; gap:8px; }
+    .pro-actions button { flex:1; padding:9px; border-radius:10px; font-size:12px; font-weight:500; cursor:pointer; border:none; transition:all .12s; display:flex; align-items:center; justify-content:center; gap:5px; }
+    .pa-contact { background:var(--brand); color:#fff; }
+    .pa-contact:hover { background:var(--brand-mid); }
+    .pa-profile { background:var(--bg2); color:var(--text); border:0.5px solid var(--border); }
+    .pa-profile:hover { background:#e5e7eb; }
+    .pro-nido-choice { position:absolute; top:14px; right:14px; background:linear-gradient(135deg,#111111,#2a2a2a); color:#fff; font-size:10px; font-weight:700; padding:3px 9px; border-radius:10px; display:flex; align-items:center; gap:4px; }
+    .pro-nido-choice i { font-size:11px; }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<div id="nav">
+  <div class="logo">
+    <svg class="logo-mark" width="28" height="33" viewBox="0 0 28 33" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="propietá logo mark">
+      <defs>
+        <clipPath id="eye-clip">
+          <ellipse cx="17" cy="12" rx="7" ry="5.2"/>
+        </clipPath>
+      </defs>
+      <!-- Ring breathe (futuristic pulse behind the bowl) -->
+      <circle class="logo-ring-el" cx="17" cy="12" r="11.5" fill="none" stroke="#111" stroke-width="1.5"/>
+      <!-- P stem -->
+      <rect x="0" y="0" width="9" height="33" rx="4.5" fill="#111"/>
+      <!-- P bowl -->
+      <circle cx="17" cy="12" r="11" fill="#111"/>
+      <!-- Eye white -->
+      <ellipse cx="17" cy="12" rx="7" ry="5.2" fill="white"/>
+      <!-- Scan line (futuristic — clips to eye area) -->
+      <line class="scanline-el" x1="10" y1="12" x2="24" y2="12" stroke="#111" stroke-width="0.8" clip-path="url(#eye-clip)" stroke-linecap="round"/>
+      <!-- Pupil -->
+      <circle class="pupil-el" cx="17" cy="12" r="2.6" fill="#111"/>
+      <!-- Eyelid (blink — scaleY from top) -->
+      <ellipse class="eyelid-el" cx="17" cy="12" rx="7" ry="5.2" fill="#111"/>
+    </svg>
+    <span class="logo-wordmark">propietá</span>
+  </div>
+  <div style="font-size:12px;color:var(--muted)" id="nav-area">Los Angeles, California</div>
+  <div class="nav-right">
+    <div class="lang-toggle">
+      <button class="lang-btn active" onclick="setLang('en')">EN</button>
+      <button class="lang-btn" onclick="setLang('es')">ES</button>
+    </div>
+    <button class="btn btn-outline" id="nav-btn-pros" onclick="openPros()" style="display:flex;align-items:center;gap:6px"><i class="ti ti-id-badge-2" style="font-size:14px"></i> <span id="nav-btn-pros-lbl">Find Pros</span></button>
+    <button class="btn btn-outline" id="nav-btn-in">Sign in</button>
+    <button class="btn btn-brand" id="nav-btn-list" onclick="openWizard()">+ List property</button>
+  </div>
+</div>
+
+<!-- MAP AREA -->
+<div id="map-wrap">
+  <div id="map"></div>
+
+  <!-- SEARCH -->
+  <div id="search-wrap">
+    <div id="search-bar">
+      <i class="ti ti-search" id="search-icon"></i>
+      <input id="search-input" type="text" autocomplete="off" spellcheck="false"
+        placeholder="Search city, address, neighborhood… / Busca ciudad, dirección, colonia…"/>
+      <div id="search-spinner"></div>
+      <button id="search-clear" onclick="clearSearch()">✕</button>
+    </div>
+    <div id="search-dropdown" class="srch-drop" role="listbox"></div>
+  </div>
+
+  <!-- STATS -->
+  <div id="stats">
+    <div class="stats-title" id="t-area-label">Silver Lake · Today</div>
+    <div class="stat-row"><div class="s-dot" style="background:#EF4444"></div><span class="s-lbl" id="t-s1">For sale</span><span class="s-n">12</span></div>
+    <div class="stat-row"><div class="s-dot" style="background:#F59E0B"></div><span class="s-lbl" id="t-s2">Coming soon</span><span class="s-n">28</span></div>
+    <div class="stat-row"><div class="s-dot" style="background:#10B981"></div><span class="s-lbl" id="t-s3">For rent</span><span class="s-n">9</span></div>
+    <div class="stat-row"><div class="s-dot" style="background:#3B82F6"></div><span class="s-lbl" id="t-s4">Buyers</span><span class="s-n">34</span></div>
+  </div>
+
+  <!-- FILTER CHIPS -->
+  <div id="filters">
+    <button class="chip" style="background:#111111;color:#fff" onclick="filterMap('all',this)">
+      <i class="ti ti-layout-grid" style="font-size:13px"></i><span id="t-f0">All</span>
+    </button>
+    <button class="chip" style="background:#fff;color:#7f1d1d" onclick="filterMap('sell',this)">
+      <div class="cdot" style="background:#EF4444"></div><span id="t-f1">For sale</span>
+    </button>
+    <button class="chip" style="background:#fff;color:#78350f" onclick="filterMap('soon',this)">
+      <div class="cdot" style="background:#F59E0B"></div><span id="t-f2">Coming soon</span>
+    </button>
+    <button class="chip" style="background:#fff;color:#064e3b" onclick="filterMap('rent',this)">
+      <div class="cdot" style="background:#10B981"></div><span id="t-f3">For rent</span>
+    </button>
+    <button class="chip" style="background:#fff;color:#1e3a8a" onclick="filterMap('buyer',this)">
+      <div class="cdot" style="background:#3B82F6"></div><span id="t-f4">Buyers</span>
+    </button>
+  </div>
+
+  <!-- LOCATION PILL -->
+  <div id="location-pill">
+    <i class="ti ti-map-pin"></i>
+    <span id="location-pill-text">Silver Lake · Los Angeles, CA</span>
+  </div>
+
+  <!-- PROPERTY CARD -->
+  <div id="prop-card" role="dialog">
+    <button class="pc-close" onclick="closeCard()">✕</button>
+    <div id="pc-status" class="pc-status"></div>
+    <div id="pc-price" class="pc-price"></div>
+    <div id="pc-addr" class="pc-addr"></div>
+    <div class="pc-specs" id="pc-specs"></div>
+    <div class="pc-note" id="pc-note"></div>
+    <div class="pc-ai" id="pc-ai"></div>
+    <div class="pc-actions">
+      <button class="pa-main" id="pc-btn-main"></button>
+      <button class="pa-detail" onclick="openDetail()"><i class="ti ti-layout-list"></i> Full view</button>
+      <button class="pa-sec"><i class="ti ti-heart"></i></button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       PROPERTY DETAIL OVERLAY
+  ═══════════════════════════════════════ -->
+  <div id="prop-detail">
+    <div class="det-nav">
+      <button class="det-back" onclick="closeDetail()">
+        <i class="ti ti-arrow-left" style="font-size:15px"></i> Back to map
+      </button>
+      <div class="logo" style="gap:6px">
+        <svg width="18" height="21" viewBox="0 0 28 33" fill="none"><rect x="0" y="0" width="9" height="33" rx="4.5" fill="#111"/><circle cx="17" cy="12" r="11" fill="#111"/><ellipse cx="17" cy="12" rx="7" ry="5.2" fill="white"/><circle class="pupil-el" cx="17" cy="12" r="2.6" fill="#111"/></svg>
+        <span style="font-family:'Nunito',sans-serif;font-weight:800;font-size:15px;letter-spacing:-.3px">propietá</span>
+      </div>
+      <div class="det-actions">
+        <div class="det-icon-btn"><i class="ti ti-heart"></i></div>
+        <div class="det-icon-btn"><i class="ti ti-share"></i></div>
+      </div>
+    </div>
+
+    <div class="det-tabs">
+      <div class="det-tab active" onclick="showDetTab(0)"><i class="ti ti-home-2"></i> Property</div>
+      <div class="det-tab" onclick="showDetTab(1)"><i class="ti ti-users"></i> Community</div>
+      <div class="det-tab" onclick="showDetTab(2)"><i class="ti ti-clock-history"></i> History</div>
+      <div class="det-tab" onclick="openWizard()"><i class="ti ti-plus"></i> List yours</div>
+    </div>
+
+    <!-- PANE 0: PROPERTY -->
+    <div class="det-pane active" id="det-pane-0">
+      <div class="det-gallery">
+        <div class="det-photo main" style="background:linear-gradient(135deg,#c8e6d4,#8fcfad)">
+          <i class="ti ti-home-2"></i>
+          <span class="photo-count-badge"><i class="ti ti-camera" style="font-size:12px"></i> 14 photos</span>
+        </div>
+        <div class="det-photo" style="background:linear-gradient(135deg,#dbeafe,#93c5fd)"><i class="ti ti-sofa" style="font-size:32px"></i></div>
+        <div class="det-photo" style="background:linear-gradient(135deg,#fef3c7,#fde68a)"><i class="ti ti-tools-kitchen-2" style="font-size:32px"></i></div>
+        <div class="det-photo" style="background:linear-gradient(135deg,#f3e8ff,#c4b5fd)"><i class="ti ti-bath" style="font-size:32px"></i></div>
+        <div class="det-photo" style="background:linear-gradient(135deg,#d1fae5,#6ee7b7)"><i class="ti ti-plant-2" style="font-size:32px"></i></div>
+      </div>
+
+      <div class="live-bar">
+        <div class="live-dot"></div>
+        <div class="live-text"><strong>47 people</strong> saved · <strong>3 offers</strong> received · <strong>12</strong> viewing now</div>
+        <div class="live-stats">
+          <div style="text-align:center"><div class="ls-v">234</div><div class="ls-l">Views</div></div>
+          <div style="text-align:center;margin-left:14px"><div class="ls-v" id="det-days">18</div><div class="ls-l">Days</div></div>
+        </div>
+      </div>
+
+      <div class="det-body">
+        <div class="det-left">
+          <div class="det-card">
+            <div class="pb-top">
+              <div class="pb-price" id="det-price">$1,280,000</div>
+              <span class="pb-badge pb-hot" id="det-badge"><i class="ti ti-flame"></i> For Sale</span>
+            </div>
+            <div class="pb-addr-line"><i class="ti ti-map-pin" style="font-size:13px"></i> <span id="det-address">4521 Maple Ave, Silver Lake, CA 90039</span></div>
+            <div class="pb-specs" id="det-specs">
+              <div class="pb-spec"><div class="psv">4</div><div class="psl">Beds</div></div>
+              <div class="pb-spec"><div class="psv">3</div><div class="psl">Baths</div></div>
+              <div class="pb-spec"><div class="psv">2,100</div><div class="psl">ft²</div></div>
+              <div class="pb-spec"><div class="psv">1962</div><div class="psl">Built</div></div>
+              <div class="pb-spec"><div class="psv">$610</div><div class="psl">per ft²</div></div>
+            </div>
+            <div class="score-grid">
+              <div class="score-card"><div class="sc-num" style="color:#f59e0b">4.7</div><div style="color:#f59e0b;font-size:10px">★★★★★</div><div class="sc-lbl">Overall</div></div>
+              <div class="score-card"><div class="sc-num" style="color:#10b981">92</div><div style="color:#10b981;font-size:10px">Excellent</div><div class="sc-lbl">Walk Score</div></div>
+              <div class="score-card"><div class="sc-num" style="color:#3b82f6">88</div><div style="color:#3b82f6;font-size:10px">A</div><div class="sc-lbl">Schools</div></div>
+              <div class="score-card"><div class="sc-num" style="color:#8b5cf6">76</div><div style="color:#8b5cf6;font-size:10px">Good</div><div class="sc-lbl">Quiet</div></div>
+            </div>
+            <div class="feat-row">
+              <span class="feat"><i class="ti ti-sun"></i> Solar</span>
+              <span class="feat"><i class="ti ti-car"></i> 2-car garage</span>
+              <span class="feat"><i class="ti ti-plant-2"></i> Large yard</span>
+              <span class="feat"><i class="ti ti-device-laptop"></i> Home office</span>
+              <span class="feat"><i class="ti ti-snowflake"></i> Central A/C</span>
+              <span class="feat"><i class="ti ti-paw"></i> Pet-friendly</span>
+              <span class="feat"><i class="ti ti-tools-kitchen-2"></i> Updated kitchen</span>
+            </div>
+          </div>
+
+          <div class="det-card">
+            <div class="det-card-title"><i class="ti ti-file-description"></i> About / Sobre esta propiedad</div>
+            <div style="font-size:13px;color:var(--text);line-height:1.75">
+              A beautifully maintained 4-bedroom home in the heart of Silver Lake, featuring an open-concept kitchen, hardwood floors throughout, and a stunning backyard perfect for entertaining. The primary suite includes a walk-in closet and spa-like bathroom. Natural light fills every room.<br><br>
+              Walking distance to the Silver Lake Reservoir, Trader Joe's, and the best coffee shops in LA. Top-rated Roosevelt Elementary School district. Excellent 101 freeway access.
+            </div>
+          </div>
+
+          <div class="det-card">
+            <div class="det-card-title"><i class="ti ti-shield-check"></i> California Risk Scores</div>
+            <div class="risk-row">
+              <div class="risk-lbl"><i class="ti ti-flame" style="color:#ef4444"></i> Wildfire risk</div>
+              <div class="risk-bar-wrap"><div class="risk-bar-fill" style="width:22%;background:#10b981"></div></div>
+              <span class="risk-badge" style="color:#10b981">Low</span>
+            </div>
+            <div class="risk-row">
+              <div class="risk-lbl"><i class="ti ti-droplets" style="color:#3b82f6"></i> Flood zone</div>
+              <div class="risk-bar-wrap"><div class="risk-bar-fill" style="width:10%;background:#10b981"></div></div>
+              <span class="risk-badge" style="color:#10b981">Low</span>
+            </div>
+            <div class="risk-row">
+              <div class="risk-lbl"><i class="ti ti-wave-sine" style="color:#f59e0b"></i> Earthquake</div>
+              <div class="risk-bar-wrap"><div class="risk-bar-fill" style="width:65%;background:#f59e0b"></div></div>
+              <span class="risk-badge" style="color:#f59e0b">Med</span>
+            </div>
+            <div class="risk-row">
+              <div class="risk-lbl"><i class="ti ti-sun" style="color:#10b981"></i> Solar potential</div>
+              <div class="risk-bar-wrap"><div class="risk-bar-fill" style="width:88%;background:#10b981"></div></div>
+              <span class="risk-badge" style="color:#10b981">A</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="det-right">
+          <div class="bid-card">
+            <div class="bid-title"><i class="ti ti-gavel" style="color:var(--brand)"></i> Live Offers / Ofertas</div>
+            <div class="bid-price" id="det-bid-price">$1,295,000</div>
+            <div class="bid-sub">Highest offer · 3 total</div>
+            <div class="bid-data">
+              <div class="bd-row"><div class="bd-lbl">Asking</div><div class="bd-val" id="det-asking">$1,280,000</div></div>
+              <div class="bd-row"><div class="bd-lbl">Highest offer</div><div class="bd-val" style="color:#10b981">$1,295,000 ↑</div></div>
+              <div class="bd-row"><div class="bd-lbl">Over asking</div><div class="bd-val" style="color:#10b981">+$15k · +1.2%</div></div>
+            </div>
+            <div class="bid-countdown">
+              <div class="bc-lbl"><i class="ti ti-clock" style="font-size:12px"></i> Offer deadline / Vence en</div>
+              <div class="bc-time" id="det-countdown">47:23:18</div>
+            </div>
+            <div class="offer-row">
+              <div class="offer-avs">
+                <div class="offer-av" style="background:#3b82f6">JL</div>
+                <div class="offer-av" style="background:#10b981">MR</div>
+                <div class="offer-av" style="background:#f59e0b">SK</div>
+              </div>
+              <span><strong style="color:var(--text)">3 buyers</strong> submitted offers</span>
+            </div>
+            <button class="btn-full bf-brand"><i class="ti ti-send"></i> Submit Your Offer</button>
+            <button class="btn-full bf-outline"><i class="ti ti-calendar"></i> Schedule Showing</button>
+          </div>
+
+          <div class="det-card">
+            <div class="det-card-title" style="margin-bottom:10px"><i class="ti ti-users"></i> Who's interested</div>
+            <div class="ig-row"><div class="ig-lbl">Saving</div><div class="ig-bar-wrap"><div class="ig-bar-fill" style="width:94%;background:#3b82f6"></div></div><span class="ig-count">47</span></div>
+            <div class="ig-row"><div class="ig-lbl">Viewing now</div><div class="ig-bar-wrap"><div class="ig-bar-fill" style="width:24%;background:#10b981"></div></div><span class="ig-count">12</span></div>
+            <div class="ig-row"><div class="ig-lbl">Toured</div><div class="ig-bar-wrap"><div class="ig-bar-fill" style="width:50%;background:#8b5cf6"></div></div><span class="ig-count">8</span></div>
+            <div class="ig-row"><div class="ig-lbl">Offers</div><div class="ig-bar-wrap"><div class="ig-bar-fill" style="width:6%;background:#ef4444"></div></div><span class="ig-count">3</span></div>
+          </div>
+
+          <div class="ai-insight">
+            <div class="ai-insight-title"><i class="ti ti-sparkles" style="font-size:14px"></i> AI Analysis</div>
+            <div class="ai-insight-item">Priced 4% below area median</div>
+            <div class="ai-insight-item">Likely to close in 14–21 days</div>
+            <div class="ai-insight-item">Offer $1.31M–$1.34M to win</div>
+            <div class="ai-insight-item">Best window: before Sunday</div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /pane-0 -->
+
+    <!-- PANE 1: COMMUNITY -->
+    <div class="det-pane" id="det-pane-1">
+      <div class="det-body">
+        <div class="det-left">
+          <div class="det-card">
+            <div class="det-card-title"><i class="ti ti-star"></i> Community Ratings</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px">
+              <div class="score-card"><div class="sc-num" style="color:#f59e0b">4.8</div><div style="color:#f59e0b;font-size:10px">★★★★★</div><div class="sc-lbl">Natural Light</div></div>
+              <div class="score-card"><div class="sc-num" style="color:#f59e0b">4.5</div><div style="color:#f59e0b;font-size:10px">★★★★½</div><div class="sc-lbl">Neighborhood</div></div>
+              <div class="score-card"><div class="sc-num" style="color:#f59e0b">4.2</div><div style="color:#f59e0b;font-size:10px">★★★★○</div><div class="sc-lbl">Parking</div></div>
+              <div class="score-card"><div class="sc-num" style="color:#f59e0b">4.9</div><div style="color:#f59e0b;font-size:10px">★★★★★</div><div class="sc-lbl">Storage</div></div>
+              <div class="score-card"><div class="sc-num" style="color:#f59e0b">3.8</div><div style="color:#f59e0b;font-size:10px">★★★¾○</div><div class="sc-lbl">Street Noise</div></div>
+              <div class="score-card"><div class="sc-num" style="color:#f59e0b">4.7</div><div style="color:#f59e0b;font-size:10px">★★★★★</div><div class="sc-lbl">Maintenance</div></div>
+            </div>
+            <div class="det-card-title"><i class="ti ti-message-circle"></i> Past resident reviews</div>
+            <div class="rv-item">
+              <div class="rv-top">
+                <div class="rv-av" style="background:#dbeafe;color:#1e40af">JM</div>
+                <div><span class="rv-name">Jessica M.</span><span class="rv-role" style="background:#e8f5ee;color:#111111">Tenant 2021–23</span></div>
+                <div style="margin-left:auto;text-align:right"><div class="rv-stars">★★★★★</div><div class="rv-date">Nov 2023</div></div>
+              </div>
+              <div class="rv-text">Lived here 2 years. The natural light is incredible — every morning the kitchen fills with sun. The yard is amazing for our dog. Neighbors are genuinely kind. Left only because we bought our own place.</div>
+              <div class="rv-tags">
+                <span class="rv-tag"><i class="ti ti-sun"></i> Sunny</span>
+                <span class="rv-tag"><i class="ti ti-paw"></i> Pet-friendly</span>
+                <span class="rv-tag"><i class="ti ti-users"></i> Great neighbors</span>
+                <span class="rv-tag"><i class="ti ti-plant-2"></i> Big yard</span>
+              </div>
+              <div class="rv-helpful"><i class="ti ti-thumb-up" style="font-size:13px"></i> 24 found this helpful</div>
+            </div>
+            <div class="rv-item">
+              <div class="rv-top">
+                <div class="rv-av" style="background:#fef3c7;color:#92400e">RP</div>
+                <div><span class="rv-name">Ricardo P.</span><span class="rv-role" style="background:#fef3c7;color:#92400e">Owner 2015–21</span></div>
+                <div style="margin-left:auto;text-align:right"><div class="rv-stars">★★★★☆</div><div class="rv-date">Mar 2022</div></div>
+              </div>
+              <div class="rv-text">Raised my family here 6 years. Renovated the kitchen in 2019. Roosevelt Elementary is excellent — my kids walked there. Only downside is weekend traffic on Sunset, but you adapt.</div>
+              <div class="rv-tags">
+                <span class="rv-tag"><i class="ti ti-school"></i> Top schools</span>
+                <span class="rv-tag"><i class="ti ti-tools-kitchen-2"></i> Updated kitchen</span>
+                <span class="rv-tag"><i class="ti ti-car"></i> Some traffic</span>
+              </div>
+              <div class="rv-helpful"><i class="ti ti-thumb-up" style="font-size:13px"></i> 18 found this helpful</div>
+            </div>
+            <div class="rv-item">
+              <div class="rv-top">
+                <div class="rv-av" style="background:#f3e8ff;color:#7c3aed">AL</div>
+                <div><span class="rv-name">Amara L.</span><span class="rv-role" style="background:#e8f5ee;color:#111111">Tenant 2019–20</span></div>
+                <div style="margin-left:auto;text-align:right"><div class="rv-stars">★★★★★</div><div class="rv-date">Jan 2021</div></div>
+              </div>
+              <div class="rv-text">The storage is unreal — 4 large closets plus a proper laundry room. The neighborhood has completely transformed since 2019, walkability is now exceptional. Coffee, groceries, restaurants all within 5 min walk.</div>
+              <div class="rv-tags">
+                <span class="rv-tag"><i class="ti ti-box"></i> Great storage</span>
+                <span class="rv-tag"><i class="ti ti-walk"></i> Very walkable</span>
+                <span class="rv-tag"><i class="ti ti-coffee"></i> Great cafes</span>
+              </div>
+              <div class="rv-helpful"><i class="ti ti-thumb-up" style="font-size:13px"></i> 31 found this helpful</div>
+            </div>
+            <button style="width:100%;padding:10px;border-radius:12px;border:0.5px solid var(--border);background:transparent;font-size:13px;cursor:pointer;color:var(--muted);margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px">
+              <i class="ti ti-plus" style="font-size:14px"></i> Add your review / Agregar reseña
+            </button>
+          </div>
+        </div>
+        <div class="det-right">
+          <div class="det-card">
+            <div class="det-card-title" style="margin-bottom:10px"><i class="ti ti-map-2"></i> Neighborhood Vibe</div>
+            <div class="feat-row">
+              <span class="feat" style="background:#dbeafe;color:#1e40af"><i class="ti ti-paw"></i> Dog-friendly</span>
+              <span class="feat" style="background:#d1fae5;color:#065f46"><i class="ti ti-trees"></i> Green spaces</span>
+              <span class="feat" style="background:#fef3c7;color:#92400e"><i class="ti ti-coffee"></i> Coffee culture</span>
+              <span class="feat" style="background:#f3e8ff;color:#7c3aed"><i class="ti ti-palette"></i> Artsy</span>
+              <span class="feat" style="background:#fee2e2;color:#991b1b"><i class="ti ti-tools-kitchen-2"></i> Food scene</span>
+              <span class="feat" style="background:#d1fae5;color:#065f46"><i class="ti ti-users"></i> Family-friendly</span>
+              <span class="feat" style="background:#dbeafe;color:#1e40af"><i class="ti ti-bike"></i> Bike lanes</span>
+            </div>
+          </div>
+          <div class="ai-insight">
+            <div class="ai-insight-title"><i class="ti ti-sparkles" style="font-size:14px"></i> Community Score</div>
+            <div class="ai-insight-item">Top 8% of LA neighborhoods</div>
+            <div class="ai-insight-item">+34% appreciation since 2019</div>
+            <div class="ai-insight-item">96% review satisfaction</div>
+            <div class="ai-insight-item">5 past residents reviewed</div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /pane-1 -->
+
+    <!-- PANE 2: HISTORY -->
+    <div class="det-pane" id="det-pane-2">
+      <div style="padding:16px">
+        <div class="det-card">
+          <div class="det-card-title"><i class="ti ti-clock-history"></i> Property History / Historial</div>
+          <div class="timeline">
+            <div class="tl-item">
+              <div class="tl-dot" style="background:#fee2e2"><i class="ti ti-tag" style="color:#ef4444"></i></div>
+              <div><div class="tl-year">2024 — Now</div><div class="tl-event">Listed for sale — $1,280,000</div><div class="tl-detail">Current owner: Carlos R. · 3 offers · 18 days on market</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot" style="background:#f3e8ff"><i class="ti ti-hammer" style="color:#8b5cf6"></i></div>
+              <div><div class="tl-year">2022</div><div class="tl-event">Major renovation — $48,000</div><div class="tl-detail">New roof · HVAC · Bathroom remodel · Exterior paint</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot" style="background:#d1fae5"><i class="ti ti-coins" style="color:#10b981"></i></div>
+              <div><div class="tl-year">2021 — Sold</div><div class="tl-event">Sold for $1,100,000</div><div class="tl-detail">+$155k over 2015 purchase · Closed in 12 days · Cash offer</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot" style="background:#fef3c7"><i class="ti ti-tools-kitchen-2" style="color:#f59e0b"></i></div>
+              <div><div class="tl-year">2019</div><div class="tl-event">Kitchen renovation — $22,000</div><div class="tl-detail">New appliances · Quartz countertops · New cabinetry</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot" style="background:#d1fae5"><i class="ti ti-coins" style="color:#10b981"></i></div>
+              <div><div class="tl-year">2015 — Sold</div><div class="tl-event">Sold for $945,000</div><div class="tl-detail">Prior owners: Ricardo P. family · 6 years occupied</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot" style="background:#dbeafe"><i class="ti ti-key" style="color:#3b82f6"></i></div>
+              <div><div class="tl-year">2009–2015</div><div class="tl-event">Rental period — $2,100/mo avg</div><div class="tl-detail">Multiple tenants · No major issues reported</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot" style="background:#d1fae5"><i class="ti ti-coins" style="color:#10b981"></i></div>
+              <div><div class="tl-year">2001 — Sold</div><div class="tl-event">Sold for $395,000</div><div class="tl-detail">Source: LA County Assessor public records</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot" style="background:#e0f2fe"><i class="ti ti-crane" style="color:#0284c7"></i></div>
+              <div><div class="tl-year">1962 — Built</div><div class="tl-event">Property constructed</div><div class="tl-detail">Original permit: 4BD/2BA · Silver Lake neighborhood</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /pane-2 -->
+  </div><!-- /prop-detail -->
+
+  <!-- ═══════════════════════════════════════
+       LISTING WIZARD MODAL
+  ═══════════════════════════════════════ -->
+  <div id="list-wizard" onclick="closeWizardOnBg(event)">
+    <div class="wizard-sheet">
+      <div class="wizard-handle"></div>
+      <button class="wizard-close" onclick="closeWizard()"><i class="ti ti-x"></i></button>
+      <div class="wizard-header">
+        <div class="wizard-title">List your property / Publica tu propiedad</div>
+        <div class="wizard-sub">~8 minutes · Verified in 24–48hrs · Free to start</div>
+      </div>
+      <div class="step-bar">
+        <div class="step-dot active" id="sd1">1</div><div class="step-line" id="sl1"></div>
+        <div class="step-dot" id="sd2">2</div><div class="step-line" id="sl2"></div>
+        <div class="step-dot" id="sd3">3</div><div class="step-line" id="sl3"></div>
+        <div class="step-dot" id="sd4">4</div><div class="step-line" id="sl4"></div>
+        <div class="step-dot" id="sd5">5</div><div class="step-line" id="sl5"></div>
+        <div class="step-dot" id="sd6">6</div><div class="step-line" id="sl6"></div>
+        <div class="step-dot" id="sd7">7</div>
+      </div>
+      <div class="step-label" id="wiz-step-label">Step <span>1</span> of 7 — Address / Dirección</div>
+
+      <!-- STEP 1: ADDRESS -->
+      <div class="wiz-step active wiz-body" id="ws1">
+        <div class="form-group">
+          <label class="form-label"><i class="ti ti-map-pin" style="font-size:13px;color:var(--brand)"></i> Property address / Dirección *</label>
+          <div class="wiz-addr-wrap">
+            <input class="form-input" type="text" placeholder="Start typing your address…" id="wiz-addr-input" autocomplete="off" spellcheck="false"/>
+            <div id="wiz-addr-drop" class="srch-drop" style="position:absolute;top:calc(100%+6px);left:0;right:0;z-index:200;border-radius:16px"></div>
+          </div>
+        </div>
+        <div style="background:var(--bg2);border-radius:14px;height:150px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;border:0.5px solid var(--border);gap:10px;color:var(--muted)">
+          <i class="ti ti-map-pin" style="font-size:28px;color:rgba(0,0,0,.18)"></i>
+          <span style="font-size:13px">Pin will appear on map</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Unit / Suite (optional)</label>
+          <input class="form-input" type="text" placeholder="Apt 4B, Suite 200…"/>
+        </div>
+        <div class="form-2col">
+          <div class="form-group">
+            <label class="form-label">City / Ciudad *</label>
+            <input class="form-input" type="text" placeholder="Los Angeles"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">ZIP Code</label>
+            <input class="form-input" type="text" placeholder="90039"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <input class="form-input" value="California" readonly style="color:var(--muted)"/>
+        </div>
+      </div>
+
+      <!-- STEP 2: TYPE & INTENT -->
+      <div class="wiz-step wiz-body" id="ws2">
+        <div class="form-group">
+          <label class="form-label">What type of property? / ¿Tipo de propiedad?</label>
+          <div class="type-grid">
+            <div class="type-opt sel" onclick="selType(this)"><i class="ti ti-home"></i>Single Family</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-building"></i>Condo / Apt</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-buildings"></i>Multi-family</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-home-2"></i>Townhouse</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-mountain"></i>Land / Lot</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-building-store"></i>Commercial</div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:20px">
+          <label class="form-label">Your intent / Tu intención *</label>
+          <div class="type-grid-2">
+            <div class="type-opt sel" onclick="selType(this)"><i class="ti ti-tag"></i>Sell now</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-clock"></i>Thinking about it</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-key"></i>Rent it</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-eye"></i>Monitor only</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: DETAILS & PRICE -->
+      <div class="wiz-step wiz-body" id="ws3">
+        <div class="form-2col">
+          <div class="form-group"><label class="form-label">Bedrooms / Recámaras</label><input class="form-input" type="number" placeholder="4"/></div>
+          <div class="form-group"><label class="form-label">Full baths / Baños</label><input class="form-input" type="number" placeholder="3"/></div>
+        </div>
+        <div class="form-2col">
+          <div class="form-group"><label class="form-label">Half baths / Medios</label><input class="form-input" type="number" placeholder="1"/></div>
+          <div class="form-group"><label class="form-label">Square feet / ft²</label><input class="form-input" type="number" placeholder="2100"/></div>
+        </div>
+        <div class="form-2col">
+          <div class="form-group"><label class="form-label">Year built / Año</label><input class="form-input" type="number" placeholder="1962"/></div>
+          <div class="form-group"><label class="form-label">Lot size / Lote</label><input class="form-input" type="text" placeholder="6,200 ft²"/></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Parking / Estacionamiento</label>
+          <select class="form-input form-select">
+            <option>2-car garage / Garage 2 autos</option>
+            <option>1-car garage / Garage 1 auto</option>
+            <option>Driveway / Entrada privada</option>
+            <option>Street only / Calle</option>
+            <option>None / Sin estacionamiento</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Asking price / Tu precio *</label>
+          <input class="form-input" type="text" placeholder="$1,280,000"/>
+          <button class="ai-suggest-btn"><i class="ti ti-sparkles" style="font-size:14px"></i> AI price suggestion based on recent comps — click to generate</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: FEATURES & CONDITION -->
+      <div class="wiz-step wiz-body" id="ws4">
+        <div class="form-group">
+          <label class="form-label">Property condition / Condición</label>
+          <div class="type-grid-2">
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-sparkles"></i>Move-in ready</div>
+            <div class="type-opt sel" onclick="selType(this)"><i class="ti ti-thumb-up"></i>Good condition</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-tool"></i>Needs updates</div>
+            <div class="type-opt" onclick="selType(this)"><i class="ti ti-hammer"></i>Fixer-upper</div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:20px">
+          <label class="form-label">Key features / Características (select all that apply)</label>
+          <div class="feat-toggle">
+            <div class="feat-chip sel" onclick="this.classList.toggle('sel')"><i class="ti ti-sun"></i> Solar panels</div>
+            <div class="feat-chip" onclick="this.classList.toggle('sel')"><i class="ti ti-droplet"></i> Pool</div>
+            <div class="feat-chip sel" onclick="this.classList.toggle('sel')"><i class="ti ti-car"></i> Garage</div>
+            <div class="feat-chip sel" onclick="this.classList.toggle('sel')"><i class="ti ti-plant-2"></i> Yard</div>
+            <div class="feat-chip sel" onclick="this.classList.toggle('sel')"><i class="ti ti-snowflake"></i> Central A/C</div>
+            <div class="feat-chip" onclick="this.classList.toggle('sel')"><i class="ti ti-flame"></i> Fireplace</div>
+            <div class="feat-chip sel" onclick="this.classList.toggle('sel')"><i class="ti ti-device-laptop"></i> Home office</div>
+            <div class="feat-chip sel" onclick="this.classList.toggle('sel')"><i class="ti ti-paw"></i> Pet-friendly</div>
+            <div class="feat-chip" onclick="this.classList.toggle('sel')"><i class="ti ti-barbell"></i> Gym</div>
+            <div class="feat-chip" onclick="this.classList.toggle('sel')"><i class="ti ti-shield-person"></i> Doorman</div>
+            <div class="feat-chip" onclick="this.classList.toggle('sel')"><i class="ti ti-wash-machine"></i> In-unit laundry</div>
+            <div class="feat-chip" onclick="this.classList.toggle('sel')"><i class="ti ti-trees"></i> Mature trees</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 5: PHOTOS & DESCRIPTION -->
+      <div class="wiz-step wiz-body" id="ws5">
+        <div class="form-group">
+          <label class="form-label"><i class="ti ti-camera" style="font-size:13px;color:var(--brand)"></i> Photos / Fotos (min. 5 required)</label>
+          <div class="photo-upload-area">
+            <div class="pu-icon"><i class="ti ti-camera-plus"></i></div>
+            <div class="pu-title">Drop photos here or tap to upload</div>
+            <div class="pu-sub">JPEG, PNG · Max 20 photos · 10MB each · 1920px wide recommended</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label"><i class="ti ti-video" style="font-size:13px;color:var(--brand)"></i> Video tour URL (optional)</label>
+          <input class="form-input" type="url" placeholder="YouTube, Vimeo, or Matterport link…"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label"><i class="ti ti-file-text" style="font-size:13px;color:var(--brand)"></i> Description / Descripción *</label>
+          <textarea class="form-input form-textarea" placeholder="Describe your property — unique features, recent upgrades, neighborhood highlights…" rows="5"></textarea>
+          <button class="ai-suggest-btn"><i class="ti ti-sparkles" style="font-size:14px"></i> Generate AI description from your details — review &amp; edit before publishing</button>
+        </div>
+        <div class="form-group">
+          <label class="form-label"><i class="ti ti-message-circle" style="font-size:13px;color:var(--brand)"></i> Seller note (shown on your listing)</label>
+          <textarea class="form-input form-textarea" placeholder="e.g. Relocating for work. Looking for serious buyers, flexible on closing date…" rows="3"></textarea>
+        </div>
+      </div>
+
+      <!-- STEP 6: CA DISCLOSURES -->
+      <div class="wiz-step wiz-body" id="ws6">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px;padding:12px;background:var(--bg2);border-radius:10px;line-height:1.6;display:flex;gap:8px">
+          <i class="ti ti-info-circle" style="font-size:18px;color:var(--brand);flex-shrink:0;margin-top:1px"></i>
+          California law requires sellers to disclose material facts. Please confirm the following. / La ley de California requiere revelar hechos importantes.
+        </div>
+        <div class="disclosure-item">
+          <div class="di-check checked" onclick="this.classList.toggle('checked')"><i class="ti ti-check" style="font-size:11px"></i></div>
+          <div class="di-text"><strong>Natural Hazard Disclosure</strong> I will provide the required NHD Statement (fire, flood, seismic zones).</div>
+        </div>
+        <div class="disclosure-item">
+          <div class="di-check checked" onclick="this.classList.toggle('checked')"><i class="ti ti-check" style="font-size:11px"></i></div>
+          <div class="di-text"><strong>Transfer Disclosure Statement (TDS)</strong> I will complete the TDS revealing all known defects and material facts.</div>
+        </div>
+        <div class="disclosure-item">
+          <div class="di-check" onclick="this.classList.toggle('checked')"></div>
+          <div class="di-text"><strong>Lead-Based Paint</strong> Property was built before 1978 and may contain lead-based paint. (Required if pre-1978)</div>
+        </div>
+        <div class="disclosure-item">
+          <div class="di-check checked" onclick="this.classList.toggle('checked')"><i class="ti ti-check" style="font-size:11px"></i></div>
+          <div class="di-text"><strong>HOA Disclosures</strong> I will provide HOA documents, financials, and meeting minutes if applicable.</div>
+        </div>
+        <div class="disclosure-item">
+          <div class="di-check checked" onclick="this.classList.toggle('checked')"><i class="ti ti-check" style="font-size:11px"></i></div>
+          <div class="di-text"><strong>Megan's Law</strong> Required Megan's Law disclosure language will be included.</div>
+        </div>
+        <div class="disclosure-item">
+          <div class="di-check" onclick="this.classList.toggle('checked')"></div>
+          <div class="di-text"><strong>Smoke / CO Detectors</strong> Property has functioning smoke and CO detectors as required by CA law.</div>
+        </div>
+        <div style="margin-top:14px;font-size:11px;color:var(--muted);line-height:1.6">propietá does not provide legal advice. You are responsible for compliance with all applicable CA disclosure requirements.</div>
+      </div>
+
+      <!-- STEP 7: REVIEW & PUBLISH -->
+      <div class="wiz-step wiz-body" id="ws7">
+        <div class="trust-badge">
+          <i class="ti ti-shield-check"></i>
+          <div><div style="font-weight:500">Trust Score: 40/100</div><div style="font-size:11px;opacity:.8">Add phone (+20) · Gov ID (+30) · Ownership auto-verified via CA Assessor</div></div>
+        </div>
+        <div class="review-preview">
+          <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Listing Summary</div>
+          <div class="rp-row"><div class="rp-lbl">Address</div><div class="rp-val">4521 Maple Ave, Silver Lake</div></div>
+          <div class="rp-row"><div class="rp-lbl">Type</div><div class="rp-val">Single Family</div></div>
+          <div class="rp-row"><div class="rp-lbl">Beds / Baths</div><div class="rp-val">4 BD / 3 BA</div></div>
+          <div class="rp-row"><div class="rp-lbl">Square feet</div><div class="rp-val">2,100 ft²</div></div>
+          <div class="rp-row"><div class="rp-lbl">Asking price</div><div class="rp-val">$1,280,000</div></div>
+          <div class="rp-row"><div class="rp-lbl">Intent</div><div class="rp-val">Sell now</div></div>
+          <div class="rp-row"><div class="rp-lbl">Photos</div><div class="rp-val">14 uploaded</div></div>
+        </div>
+        <div style="background:#fff8e1;border-radius:10px;padding:12px;font-size:12px;color:#92400e;margin-bottom:14px;border:0.5px solid #fde68a;display:flex;gap:8px">
+          <i class="ti ti-clock" style="font-size:16px;flex-shrink:0;margin-top:1px"></i>
+          After submission, propietá reviews your listing within <strong>24–48 hours</strong>. Status: Draft → Under Review → Active
+        </div>
+        <button class="btn-full bf-brand" style="font-size:15px;padding:14px">
+          <i class="ti ti-send"></i> Submit for Review / Enviar para revisión
+        </button>
+        <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:8px">By submitting you agree to propietá's Terms of Service and Listing Standards.</div>
+      </div>
+
+      <div class="wizard-nav" style="margin-top:16px">
+        <button class="wn-back" id="wiz-back" onclick="wizStep(-1)"><i class="ti ti-arrow-left"></i> Back</button>
+        <button class="wn-next" id="wiz-next" onclick="wizStep(1)">Continue <i class="ti ti-arrow-right"></i></button>
+      </div>
+    </div>
+  </div><!-- /list-wizard -->
+
+  <!-- ═══════════════════════════════════════
+       PROS PANEL — Realtors & Property Managers
+  ═══════════════════════════════════════ -->
+  <div id="pros-panel">
+    <div class="pros-nav">
+      <button class="pros-back" onclick="closePros()">
+        <i class="ti ti-arrow-left" style="font-size:15px"></i> Back to map
+      </button>
+      <div class="logo" style="gap:6px">
+        <svg width="18" height="21" viewBox="0 0 28 33" fill="none"><rect x="0" y="0" width="9" height="33" rx="4.5" fill="#111"/><circle cx="17" cy="12" r="11" fill="#111"/><ellipse cx="17" cy="12" rx="7" ry="5.2" fill="white"/><circle class="pupil-el" cx="17" cy="12" r="2.6" fill="#111"/></svg>
+        <span style="font-family:'Nunito',sans-serif;font-weight:800;font-size:15px;letter-spacing:-.3px">propietá</span>
+      </div>
+      <div style="width:80px"></div>
+    </div>
+
+    <div class="pros-header">
+      <div class="pros-title">Find Professionals</div>
+      <div class="pros-sub">Top-rated realtors, property managers &amp; lenders in your area</div>
+      <div class="pros-search">
+        <i class="ti ti-search" style="font-size:16px;color:var(--muted)"></i>
+        <input type="text" id="pros-search-input" placeholder="Search by name, neighborhood, specialty…" oninput="filterPros(this.value)"/>
+        <i class="ti ti-adjustments-horizontal" style="font-size:16px;color:var(--muted);cursor:pointer"></i>
+      </div>
+    </div>
+
+    <div class="pros-filter-tabs">
+      <div class="pro-filter-chip active" onclick="setProsFilter('all',this)"><i class="ti ti-layout-grid"></i> All</div>
+      <div class="pro-filter-chip" onclick="setProsFilter('realtor',this)"><i class="ti ti-home-check"></i> Realtors</div>
+      <div class="pro-filter-chip" onclick="setProsFilter('pm',this)"><i class="ti ti-building-estate"></i> Property Managers</div>
+      <div class="pro-filter-chip" onclick="setProsFilter('lender',this)"><i class="ti ti-cash"></i> Lenders</div>
+      <div class="pro-filter-chip" onclick="setProsFilter('agent',this)"><i class="ti ti-user-star"></i> Buyer's Agents</div>
+    </div>
+
+    <div class="pros-sort">
+      <div class="pros-count" id="pros-count">12 professionals · Silver Lake area</div>
+      <div class="pros-sort-sel"><i class="ti ti-arrows-sort" style="font-size:12px"></i> Top Rated</div>
+    </div>
+
+    <div class="pros-grid" id="pros-grid">
+      <!-- Rendered by JS -->
+    </div>
+  </div><!-- /pros-panel -->
+
+</div><!-- /map-wrap -->
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const COLORS   = { sell:'#EF4444', soon:'#F59E0B', rent:'#10B981', buyer:'#3B82F6', sold:'#9CA3AF' };
+const STATUS_ICON = { sell:'ti-flame', soon:'ti-clock', rent:'ti-key', buyer:'ti-eye', sold:'ti-check' };
+const S_LABELS = { sell:'For Sale', soon:'Coming Soon', rent:'For Rent', buyer:'Active Buyer', sold:'Sold' };
+const S_CSS    = { sell:'s-sell', soon:'s-soon', rent:'s-rent', buyer:'s-buyer', sold:'s-sold' };
+const S_BADGE  = { sell:'pb-hot', soon:'pb-soon-badge', rent:'pb-rent-badge', buyer:'pb-buyer-badge', sold:'pb-sold-badge' };
+const AI_HINTS = {
+  1:'Priced 4% below area avg · 12 active buyers nearby · High chance of fast close',
+  2:'Zone up 2.3% this month · Reach out before it hits MLS',
+  3:'Rent $180 below avg for area · Immediate availability',
+  4:'Pre-approved serious buyer · Ideal match for Echo Park sellers',
+  5:'Premium zone · Avg 21 days on market historically',
+  6:'Early seller signal · First contact advantage: 4–6 months',
+  7:'Market reference · Closed $45k over list recently in this area',
+};
+const PROPS = [
+  {id:1,lat:34.0882,lng:-118.2743,price:'$1,280,000',label:'$1.28M',status:'sell',address:'4521 Maple Ave, Silver Lake',beds:4,baths:3,sqft:2100,note:'"Relocating to Texas for work. Need to close within 30 days. Very negotiable."',cta:'Make Offer'},
+  {id:2,lat:34.0764,lng:-118.2605,price:'~$890,000',label:'~$890k',status:'soon',address:'832 Oak Street, Echo Park',beds:3,baths:2,sqft:1450,note:'"Thinking about selling early next year. Open to serious offers now."',cta:'Express Interest'},
+  {id:3,lat:34.0928,lng:-118.2762,price:'$3,200/mo',label:'$3.2k/mo',status:'rent',address:'1105 Sunset Blvd #4, Los Feliz',beds:2,baths:1,sqft:980,note:'"Available the 1st. Small pets OK. Fully renovated 2024."',cta:'Apply Now'},
+  {id:4,lat:34.0798,lng:-118.2690,price:'Up to $1.1M',label:'$1.1M',status:'buyer',address:'Silver Lake / Echo Park area',beds:3,baths:2,sqft:0,note:'"Family of 4, pre-approved $1.1M. Need yard and home office. Ready to close fast."',cta:'Contact Buyer'},
+  {id:5,lat:34.0851,lng:-118.2812,price:'$2,150,000',label:'$2.15M',status:'sell',address:'780 Vermont Canyon Rd, Los Feliz',beds:5,baths:4,sqft:3200,note:'"Firm price. Never rented, immaculate condition. Showings by appointment."',cta:'Make Offer'},
+  {id:6,lat:34.0960,lng:-118.2835,price:'~$720,000',label:'~$720k',status:'soon',address:'2230 N. Edgemont St, Hollywood',beds:2,baths:2,sqft:1100,note:'"Inherited property. Exploring whether to sell or rent. Open to proposals."',cta:'Express Interest'},
+  {id:7,lat:34.0805,lng:-118.2635,price:'$945,000',label:'Sold',status:'sold',address:'455 Hillside Ave, Echo Park',beds:3,baths:2,sqft:1380,note:'"Closed in 18 days, $45k over asking. propietá made it happen."',cta:'View Similar'},
+];
+
+// ─── MAP ─────────────────────────────────────────────────────────────────────
+const map = L.map('map', { center:[34.0826,-118.2683], zoom:15, zoomControl:false });
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  maxZoom:19, subdomains:'abcd'
+}).addTo(map);
+L.control.zoom({ position:'bottomright' }).addTo(map);
+
+// ─── MARKERS ─────────────────────────────────────────────────────────────────
+let markers = [], activeFilter = 'all';
+function makeIcon(p) {
+  const c = COLORS[p.status] || '#9CA3AF';
+  return L.divIcon({
+    className:'',
+    html:`<div class="m-wrap"><div class="m-circle" style="border:2.5px solid ${c}"><div class="m-inner" style="background:${c}"></div></div><div class="m-label">${p.label}</div></div>`,
+    iconSize:[90,66], iconAnchor:[45,38]
+  });
+}
+PROPS.forEach(p => {
+  const m = L.marker([p.lat, p.lng], { icon:makeIcon(p) }).addTo(map);
+  m.on('click', () => showCard(p));
+  markers.push({ m, p });
+});
+
+// ─── PROPERTY CARD ───────────────────────────────────────────────────────────
+let currentProp = null;
+function showCard(p) {
+  currentProp = p;
+  const icon = STATUS_ICON[p.status] || 'ti-home';
+  document.getElementById('pc-status').className = 'pc-status ' + S_CSS[p.status];
+  document.getElementById('pc-status').innerHTML = `<i class="ti ${icon}"></i> ${S_LABELS[p.status]}`;
+  document.getElementById('pc-price').textContent = p.price;
+  document.getElementById('pc-addr').innerHTML = `<i class="ti ti-map-pin"></i> ${p.address}`;
+  const pricePer = p.sqft > 0 ? `<div class="pc-spec"><div class="pc-sv">$${Math.round(parseInt(p.price.replace(/[^0-9]/g,''))/p.sqft).toLocaleString()}</div><div class="pc-sl">per ft²</div></div>` : '';
+  document.getElementById('pc-specs').innerHTML = p.sqft > 0
+    ? `<div class="pc-spec"><div class="pc-sv">${p.beds}</div><div class="pc-sl">Beds</div></div><div class="pc-spec"><div class="pc-sv">${p.baths}</div><div class="pc-sl">Baths</div></div><div class="pc-spec"><div class="pc-sv">${p.sqft.toLocaleString()}</div><div class="pc-sl">ft²</div></div>${pricePer}`
+    : `<div class="pc-spec"><div class="pc-sv">${p.beds}+</div><div class="pc-sl">Beds</div></div><div class="pc-spec"><div class="pc-sv"><i class="ti ti-check"></i></div><div class="pc-sl">Pre-approved</div></div>`;
+  document.getElementById('pc-note').textContent = p.note;
+  document.getElementById('pc-ai').innerHTML = `<i class="ti ti-sparkles" style="color:#111111;font-size:15px;flex-shrink:0"></i> ${AI_HINTS[p.id]}`;
+  document.getElementById('pc-btn-main').textContent = p.cta;
+  document.getElementById('prop-card').classList.add('open');
+}
+function closeCard() { document.getElementById('prop-card').classList.remove('open'); }
+function filterMap(status, btn) {
+  activeFilter = status;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('off', c !== btn));
+  markers.forEach(({ m, p }) => { status === 'all' || p.status === status ? m.addTo(map) : m.remove(); });
+  closeCard();
+}
+
+// ─── DETAIL OVERLAY ──────────────────────────────────────────────────────────
+function openDetail() {
+  if (!currentProp) return;
+  const p = currentProp;
+  document.getElementById('det-price').textContent = p.price;
+  document.getElementById('det-address').textContent = p.address;
+  document.getElementById('det-asking').textContent = p.price;
+  const highOffer = p.sqft > 0 && parseInt(p.price.replace(/[^0-9]/g,'')) > 0
+    ? '$' + (parseInt(p.price.replace(/[^0-9]/g,'')) + 15000).toLocaleString()
+    : p.price;
+  document.getElementById('det-bid-price').textContent = highOffer;
+  const badgeEl = document.getElementById('det-badge');
+  badgeEl.className = 'pb-badge ' + S_BADGE[p.status];
+  badgeEl.innerHTML = `<i class="ti ${STATUS_ICON[p.status]}"></i> ${S_LABELS[p.status]}`;
+  if (p.sqft > 0) {
+    document.getElementById('det-specs').innerHTML = `
+      <div class="pb-spec"><div class="psv">${p.beds}</div><div class="psl">Beds</div></div>
+      <div class="pb-spec"><div class="psv">${p.baths}</div><div class="psl">Baths</div></div>
+      <div class="pb-spec"><div class="psv">${p.sqft.toLocaleString()}</div><div class="psl">ft²</div></div>
+      <div class="pb-spec"><div class="psv">1962</div><div class="psl">Built</div></div>
+      <div class="pb-spec"><div class="psv">$${Math.round(parseInt(p.price.replace(/[^0-9]/g,''))/p.sqft).toLocaleString()}</div><div class="psl">per ft²</div></div>`;
+  }
+  document.getElementById('prop-detail').classList.add('open');
+  showDetTab(0);
+}
+function closeDetail() { document.getElementById('prop-detail').classList.remove('open'); }
+function showDetTab(i) {
+  document.querySelectorAll('.det-tab').forEach((t,j) => t.classList.toggle('active', j===i));
+  document.querySelectorAll('.det-pane').forEach((p,j) => p.classList.toggle('active', j===i));
+}
+
+// ─── COUNTDOWN ───────────────────────────────────────────────────────────────
+let cdSecs = 47*3600+23*60+18;
+setInterval(() => {
+  cdSecs = Math.max(0, cdSecs-1);
+  const h=Math.floor(cdSecs/3600), m=Math.floor((cdSecs%3600)/60), s=cdSecs%60;
+  const el = document.getElementById('det-countdown');
+  if(el) el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}, 1000);
+
+// ─── LISTING WIZARD ───────────────────────────────────────────────────────────
+let wizCurrentStep = 1;
+const WIZ_STEPS = 7;
+const WIZ_TITLES = ['Address / Dirección','Property type / Tipo','Details & price / Detalles','Features / Características','Photos & description / Fotos','CA Disclosures','Review & publish / Publicar'];
+function openWizard() { wizCurrentStep=1; renderWizStep(); document.getElementById('list-wizard').classList.add('open'); }
+function closeWizard() { document.getElementById('list-wizard').classList.remove('open'); }
+function closeWizardOnBg(e) { if(e.target===document.getElementById('list-wizard')) closeWizard(); }
+function wizStep(dir) { wizCurrentStep=Math.max(1,Math.min(WIZ_STEPS,wizCurrentStep+dir)); renderWizStep(); }
+function renderWizStep() {
+  for(let i=1;i<=WIZ_STEPS;i++){
+    document.getElementById('ws'+i).classList.toggle('active',i===wizCurrentStep);
+    const dot=document.getElementById('sd'+i);
+    dot.classList.remove('done','active');
+    if(i<wizCurrentStep){dot.classList.add('done');dot.textContent='✓';}
+    else if(i===wizCurrentStep){dot.classList.add('active');dot.textContent=i;}
+    else{dot.textContent=i;}
+    if(i<WIZ_STEPS) document.getElementById('sl'+i).classList.toggle('done',i<wizCurrentStep);
+  }
+  document.getElementById('wiz-step-label').innerHTML=`Step <span>${wizCurrentStep}</span> of ${WIZ_STEPS} — ${WIZ_TITLES[wizCurrentStep-1]}`;
+  const nextBtn=document.getElementById('wiz-next');
+  nextBtn.innerHTML = wizCurrentStep===WIZ_STEPS
+    ? '<i class="ti ti-send"></i> Submit for Review'
+    : 'Continue <i class="ti ti-arrow-right"></i>';
+  document.getElementById('wiz-back').style.display = wizCurrentStep===1?'none':'block';
+}
+function selType(el) {
+  const grid=el.closest('.type-grid,.type-grid-2');
+  if(grid) grid.querySelectorAll('.type-opt').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+// ─── NOMINATIM HELPER (shared) ───────────────────────────────────────────────
+const TYPE_META = {
+  city:          { icon:'ti-building-skyscraper', cls:'dd-icon-city',         label:'City',         labelCls:'dd-type-city' },
+  town:          { icon:'ti-building-skyscraper', cls:'dd-icon-city',         label:'Town',         labelCls:'dd-type-city' },
+  village:       { icon:'ti-home-2',              cls:'dd-icon-neighborhood', label:'Village',      labelCls:'dd-type-neighborhood' },
+  neighbourhood: { icon:'ti-home-2',              cls:'dd-icon-neighborhood', label:'Neighborhood', labelCls:'dd-type-neighborhood' },
+  suburb:        { icon:'ti-home-2',              cls:'dd-icon-neighborhood', label:'Suburb',       labelCls:'dd-type-neighborhood' },
+  quarter:       { icon:'ti-map-2',               cls:'dd-icon-neighborhood', label:'District',     labelCls:'dd-type-neighborhood' },
+  road:          { icon:'ti-road',                cls:'dd-icon-street',       label:'Street',       labelCls:'dd-type-street' },
+  residential:   { icon:'ti-road',                cls:'dd-icon-street',       label:'Street',       labelCls:'dd-type-street' },
+  house:         { icon:'ti-map-pin',             cls:'dd-icon-address',      label:'Address',      labelCls:'dd-type-address' },
+  building:      { icon:'ti-map-pin',             cls:'dd-icon-address',      label:'Building',     labelCls:'dd-type-address' },
+};
+function getMeta(t){ return TYPE_META[t]||{icon:'ti-map-pin',cls:'dd-icon-address',label:'Place',labelCls:'dd-type-address'}; }
+
+function buildDropItems(results, query, dropEl, onSelect, isRecent=false) {
+  dropEl.innerHTML='';
+  if(!query||query.length<2){ dropEl.classList.remove('open'); return; }
+  if(!results.length){
+    dropEl.innerHTML=`<div class="dd-empty">${isES?'Sin resultados para':'No results for'} "<strong>${query}</strong>"</div>`;
+    dropEl.classList.add('open'); return;
+  }
+  const lbl=document.createElement('div'); lbl.className='dd-section-label';
+  lbl.textContent=isES?`Resultados para "${query}"`:query.length>2?`Results for "${query}"`:query;
+  dropEl.appendChild(lbl);
+  results.forEach((r,i)=>{
+    const parts=r.display_name.split(', ');
+    const primary=parts[0], secondary=parts.slice(1).join(', ');
+    const meta=getMeta(r.type);
+    const item=document.createElement('div'); item.className='dd-item';
+    item.innerHTML=`
+      <div class="dd-icon ${meta.cls}"><i class="ti ${meta.icon}" style="font-size:16px"></i></div>
+      <div class="dd-text"><div class="dd-primary">${primary}</div><div class="dd-secondary">${secondary}</div></div>
+      <span class="dd-type ${meta.labelCls}">${meta.label}</span>`;
+    item.addEventListener('click',()=>{ onSelect(r,primary,secondary); dropEl.classList.remove('open'); });
+    dropEl.appendChild(item);
+  });
+  dropEl.classList.add('open');
+}
+
+// ─── MAIN SEARCH ─────────────────────────────────────────────────────────────
+const searchInput   = document.getElementById('search-input');
+const searchDrop    = document.getElementById('search-dropdown');
+const searchSpinner = document.getElementById('search-spinner');
+const searchClear   = document.getElementById('search-clear');
+let debounceTimer=null, focusedIndex=-1;
+let recentSearches=[
+  {label:'Silver Lake, Los Angeles',sub:'Los Angeles County, CA',type:'neighbourhood',lat:34.0826,lng:-118.2683},
+  {label:'Echo Park, Los Angeles',sub:'Los Angeles County, CA',type:'neighbourhood',lat:34.0780,lng:-118.2614},
+];
+
+function buildMainDropdown(results, query) {
+  searchDrop.innerHTML=''; focusedIndex=-1;
+  if(!query||query.length<2){
+    if(recentSearches.length){
+      const lbl=document.createElement('div'); lbl.className='dd-section-label';
+      lbl.textContent=isES?'Búsquedas recientes':'Recent searches';
+      searchDrop.appendChild(lbl);
+      recentSearches.forEach((r,i)=>{
+        const item=document.createElement('div'); item.className='dd-item';
+        item.setAttribute('data-index',i);
+        item.innerHTML=`<div class="dd-icon dd-icon-recent"><i class="ti ti-history" style="font-size:16px"></i></div><div class="dd-text"><div class="dd-primary">${r.label}</div><div class="dd-secondary">${r.sub}</div></div><span class="dd-type">${isES?'Reciente':'Recent'}</span>`;
+        item.addEventListener('mouseenter',()=>setFocus(i));
+        item.addEventListener('click',()=>selectResult({lat:r.lat,lon:r.lng,type:r.type},r.label,r.sub));
+        searchDrop.appendChild(item);
+      });
+    }
+    searchDrop.classList.add('open'); return;
+  }
+  if(!results.length){
+    searchDrop.innerHTML=`<div class="dd-empty">${isES?'Sin resultados para':'No results for'} "<strong>${query}</strong>"</div>`;
+    searchDrop.classList.add('open'); return;
+  }
+  const lbl=document.createElement('div'); lbl.className='dd-section-label';
+  lbl.textContent=isES?`Resultados para "${query}"`:query.length>2?`Results for "${query}"`:query;
+  searchDrop.appendChild(lbl);
+  results.forEach((r,i)=>{
+    const parts=r.display_name.split(', ');
+    const primary=parts[0], secondary=parts.slice(1).join(', ');
+    const meta=getMeta(r.type);
+    const item=document.createElement('div'); item.className='dd-item';
+    item.setAttribute('data-index',i);
+    item.innerHTML=`<div class="dd-icon ${meta.cls}"><i class="ti ${meta.icon}" style="font-size:16px"></i></div><div class="dd-text"><div class="dd-primary">${primary}</div><div class="dd-secondary">${secondary}</div></div><span class="dd-type ${meta.labelCls}">${meta.label}</span>`;
+    item.addEventListener('mouseenter',()=>setFocus(i));
+    item.addEventListener('click',()=>selectResult(r,primary,secondary));
+    searchDrop.appendChild(item);
+  });
+  const footer=document.createElement('div'); footer.className='dd-footer';
+  footer.innerHTML=`<span class="dd-kbd">↑</span><span class="dd-kbd">↓</span> ${isES?'para navegar':'to navigate'} &nbsp; <span class="dd-kbd">↵</span> ${isES?'para seleccionar':'to select'}`;
+  searchDrop.appendChild(footer);
+  searchDrop.classList.add('open');
+}
+
+function setFocus(i){
+  focusedIndex=i;
+  document.querySelectorAll('#search-dropdown .dd-item').forEach((el,j)=>el.classList.toggle('focused',j===i));
+}
+function selectResult(r,primary,secondary){
+  const lat=parseFloat(r.lat),lng=parseFloat(r.lon);
+  searchInput.value=primary; searchClear.style.display='flex'; searchDrop.classList.remove('open');
+  document.getElementById('location-pill-text').textContent=`${primary} · ${secondary.split(',')[0]}`;
+  document.getElementById('nav-area').textContent=primary;
+  map.flyTo([lat,lng],determineZoom(r.type),{duration:1.2,easeLinearity:.25});
+  recentSearches=[{label:primary,sub:secondary,type:r.type,lat,lng},...recentSearches.filter(x=>x.label!==primary)].slice(0,5);
+  closeCard();
+}
+function determineZoom(t){
+  if(['house','building','road','residential'].includes(t)) return 17;
+  if(['neighbourhood','suburb','quarter'].includes(t)) return 15;
+  if(['city','town'].includes(t)) return 13;
+  return 14;
+}
+async function doSearch(q){
+  searchSpinner.style.display='block'; searchClear.style.display='none';
+  try{
+    const url=`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q+', California')}&format=json&limit=6&countrycodes=us&addressdetails=1&accept-language=${isES?'es':'en'}`;
+    const res=await fetch(url,{headers:{'Accept-Language':isES?'es':'en'}});
+    const data=await res.json();
+    buildMainDropdown(data,q);
+  }catch(e){buildMainDropdown([],q);}
+  finally{searchSpinner.style.display='none';searchClear.style.display=searchInput.value?'flex':'none';}
+}
+function clearSearch(){ searchInput.value=''; searchClear.style.display='none'; searchInput.focus(); buildMainDropdown([],''); }
+searchInput.addEventListener('input',e=>{
+  const q=e.target.value.trim(); searchClear.style.display=q?'flex':'none';
+  clearTimeout(debounceTimer);
+  if(!q){buildMainDropdown([],'');return;}
+  searchSpinner.style.display='block';
+  debounceTimer=setTimeout(()=>doSearch(q),320);
+});
+searchInput.addEventListener('focus',()=>{ if(!searchInput.value.trim()) buildMainDropdown([],''); else searchDrop.classList.add('open'); });
+searchInput.addEventListener('keydown',e=>{
+  const items=document.querySelectorAll('#search-dropdown .dd-item');
+  if(e.key==='ArrowDown'){e.preventDefault();setFocus(Math.min(focusedIndex+1,items.length-1));}
+  else if(e.key==='ArrowUp'){e.preventDefault();setFocus(Math.max(focusedIndex-1,0));}
+  else if(e.key==='Enter'&&focusedIndex>=0){e.preventDefault();items[focusedIndex]?.click();}
+  else if(e.key==='Escape'){searchDrop.classList.remove('open');searchInput.blur();}
+});
+document.addEventListener('click',e=>{ if(!document.getElementById('search-wrap').contains(e.target)) searchDrop.classList.remove('open'); });
+
+// ─── WIZARD ADDRESS AUTOCOMPLETE ─────────────────────────────────────────────
+const wizAddrInput = document.getElementById('wiz-addr-input');
+const wizAddrDrop  = document.getElementById('wiz-addr-drop');
+let wizDebounce = null;
+
+async function doWizAddrSearch(q) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q + ', California')}&format=json&limit=6&countrycodes=us&addressdetails=1&accept-language=${isES?'es':'en'}`;
+    const res = await fetch(url, { headers:{'Accept-Language': isES?'es':'en'} });
+    const data = await res.json();
+    buildDropItems(data, q, wizAddrDrop, (r, primary, secondary) => {
+      wizAddrInput.value = primary;
+      // Auto-fill city and ZIP if available
+      if (r.address) {
+        const city = r.address.city || r.address.town || r.address.village || '';
+        const zip  = r.address.postcode || '';
+        const cityEl = wizAddrInput.closest('.wiz-body')?.querySelector('input[placeholder="Los Angeles"]');
+        const zipEl  = wizAddrInput.closest('.wiz-body')?.querySelector('input[placeholder="90039"]');
+        if (cityEl && city) cityEl.value = city;
+        if (zipEl  && zip)  zipEl.value  = zip;
+      }
+    });
+  } catch(e) { wizAddrDrop.classList.remove('open'); }
+}
+
+wizAddrInput.addEventListener('input', e => {
+  const q = e.target.value.trim();
+  clearTimeout(wizDebounce);
+  if (!q || q.length < 2) { wizAddrDrop.classList.remove('open'); return; }
+  wizDebounce = setTimeout(() => doWizAddrSearch(q), 320);
+});
+wizAddrInput.addEventListener('keydown', e => { if(e.key==='Escape') wizAddrDrop.classList.remove('open'); });
+document.addEventListener('click', e => {
+  if (!wizAddrInput.closest('.wiz-addr-wrap').contains(e.target)) wizAddrDrop.classList.remove('open');
+});
+
+// ─── PROS DATA ───────────────────────────────────────────────────────────────
+const PROS_DATA = [
+  {
+    id:1, type:'realtor', name:'Maria Elena Gutierrez', initials:'MG', color:'#111111',
+    company:'Compass Real Estate', rating:4.9, reviews:142, transactions:87, years:11,
+    response:'Replies in ~30 min', verified:true, nidoChoice:true,
+    hoods:['Silver Lake','Echo Park','Los Feliz'],
+    langs:['English','Spanish'],
+    specs:['First-time buyers','Luxury homes','Investment properties'],
+    quote:'"Silver Lake specialist for 11 years. I grew up here — I know every block, every school, every hidden gem."',
+    phone:'+1 (213) 555-0181', avgDays:17, closedOver:'$42k avg over asking',
+  },
+  {
+    id:2, type:'pm', name:'James Whitfield', initials:'JW', color:'#1e40af',
+    company:'LA Premier Property Management', rating:4.8, reviews:98, transactions:210, years:9,
+    response:'Replies in ~1 hr', verified:true, nidoChoice:false,
+    hoods:['Silver Lake','Silverlake','East Hollywood'],
+    langs:['English'],
+    specs:['Multi-family','HOA management','Tenant screening'],
+    quote:'"210+ units managed in the LA area. Zero evictions in the last 3 years. I keep your investment clean and profitable."',
+    phone:'+1 (213) 555-0294', avgDays:null, closedOver:'98% occupancy rate',
+  },
+  {
+    id:3, type:'realtor', name:'Sofia Mendoza Torres', initials:'SM', color:'#7c3aed',
+    company:'Keller Williams Realty', rating:4.7, reviews:76, transactions:54, years:6,
+    response:'Replies in ~2 hrs', verified:true, nidoChoice:false,
+    hoods:['Echo Park','Koreatown','Atwater Village'],
+    langs:['English','Spanish','Portuguese'],
+    specs:['Condos','First-gen buyers','Short sales'],
+    quote:'"First-gen homeowner myself. I make the process human and clear — no confusing jargon, just results."',
+    phone:'+1 (323) 555-0112', avgDays:22, closedOver:'$18k avg over asking',
+  },
+  {
+    id:4, type:'lender', name:'David Kim', initials:'DK', color:'#b45309',
+    company:'Pacific Coast Mortgage', rating:4.9, reviews:203, transactions:415, years:14,
+    response:'Replies in ~45 min', verified:true, nidoChoice:true,
+    hoods:['All LA County'],
+    langs:['English','Korean'],
+    specs:['FHA loans','Jumbo','VA loans','First-time buyers'],
+    quote:'"Pre-approval in 48 hours. I have closed over $210M in loans. Competitive rates, zero surprises at close."',
+    phone:'+1 (213) 555-0388', avgDays:null, closedOver:'48-hr pre-approval',
+  },
+  {
+    id:5, type:'agent', name:'Carlos Reyes', initials:'CR', color:'#0891b2',
+    company:'Redfin · Buyer Specialist', rating:4.8, reviews:61, transactions:43, years:5,
+    response:'Replies in ~20 min', verified:true, nidoChoice:false,
+    hoods:['Silver Lake','Los Feliz','Glendale'],
+    langs:['English','Spanish'],
+    specs:["Buyer's advocate","Bidding wars","Off-market access"],
+    quote:'"I exclusively represent buyers. No conflicts of interest. I negotiate hard because I work for you, period."',
+    phone:'+1 (323) 555-0217', avgDays:19, closedOver:'Won 9 of last 11 bidding wars',
+  },
+  {
+    id:6, type:'pm', name:'Rachel Thompson', initials:'RT', color:'#0f766e',
+    company:'Skyline Property Group', rating:4.6, reviews:44, transactions:89, years:7,
+    response:'Replies in ~3 hrs', verified:true, nidoChoice:false,
+    hoods:['Echo Park','Silverlake','MacArthur Park'],
+    langs:['English'],
+    specs:['Single-family rentals','Airbnb compliance','Maintenance coordination'],
+    quote:'"From single rental homes to small portfolios — I handle everything so you can be a truly passive investor."',
+    phone:'+1 (213) 555-0471', avgDays:null, closedOver:'Avg 4.5-day vacancy',
+  },
+  {
+    id:7, type:'realtor', name:'Andres Montoya', initials:'AM', color:'#9f1239',
+    company:'Century 21 Award', rating:4.7, reviews:115, transactions:102, years:13,
+    response:'Replies in ~1 hr', verified:true, nidoChoice:false,
+    hoods:['Los Feliz','Griffith Park','Hollywood Hills'],
+    langs:['English','Spanish'],
+    specs:['Luxury listings','Architecturals','Probate sales'],
+    quote:'"I specialize in unique, character-rich homes. If you want a cookie-cutter deal, I\'m not your agent — if you want extraordinary, let\'s talk."',
+    phone:'+1 (323) 555-0593', avgDays:14, closedOver:'$61k avg over asking',
+  },
+  {
+    id:8, type:'lender', name:'Priya Nair', initials:'PN', color:'#7c3aed',
+    company:'Better Mortgage · LA Branch', rating:4.5, reviews:87, transactions:198, years:8,
+    response:'Replies in ~1 hr', verified:true, nidoChoice:false,
+    hoods:['All CA'],
+    langs:['English','Hindi','Tamil'],
+    specs:['Conventional','Self-employed buyers','Investment properties'],
+    quote:'"I specialize in complex income situations. Self-employed? Multiple income streams? I\'ve got solutions others don\'t."',
+    phone:'+1 (213) 555-0764', avgDays:null, closedOver:'Fully online process',
+  },
+  {
+    id:9, type:'agent', name:'Brandon Lee', initials:'BL', color:'#0369a1',
+    company:'The Agency · Buyer\'s Division', rating:4.9, reviews:38, transactions:29, years:4,
+    response:'Replies in ~15 min', verified:true, nidoChoice:false,
+    hoods:['Silver Lake','Echo Park','Frogtown'],
+    langs:['English','Mandarin'],
+    specs:["Gen Z buyers","First homes","Condo hunting"],
+    quote:'"I\'m 28, I bought my first place at 26, and I know exactly what you\'re going through. Let\'s make it happen for you."',
+    phone:'+1 (213) 555-0842', avgDays:21, closedOver:'5-star review rate: 100%',
+  },
+  {
+    id:10, type:'pm', name:'Lisa Vargas', initials:'LV', color:'#be185d',
+    company:'Urban Nest Management', rating:4.7, reviews:56, transactions:130, years:10,
+    response:'Replies in ~2 hrs', verified:true, nidoChoice:true,
+    hoods:['Koreatown','Mid-City','Culver City'],
+    langs:['English','Spanish'],
+    specs:['Multi-family','Section 8','Tenant relations'],
+    quote:'"Ethical, bilingual property management. My tenants stay because I treat them with respect. Low turnover = higher returns."',
+    phone:'+1 (213) 555-0915', avgDays:null, closedOver:'10-yr avg occupancy: 97%',
+  },
+  {
+    id:11, type:'realtor', name:'Michael Osei', initials:'MO', color:'#15803d',
+    company:'eXp Realty', rating:4.6, reviews:49, transactions:38, years:5,
+    response:'Replies in ~45 min', verified:true, nidoChoice:false,
+    hoods:['Inglewood','Crenshaw','Hyde Park'],
+    langs:['English','Twi'],
+    specs:['Investment properties','Duplexes','BRRRR strategy'],
+    quote:'"Real estate investor first, agent second. I help my clients build wealth through property — not just close a transaction."',
+    phone:'+1 (323) 555-0143', avgDays:25, closedOver:'ROI-focused approach',
+  },
+  {
+    id:12, type:'realtor', name:'Valentina Cruz', initials:'VC', color:'#d97706',
+    company:'Sotheby\'s International Realty', rating:4.8, reviews:88, transactions:64, years:8,
+    response:'Replies in ~1 hr', verified:true, nidoChoice:false,
+    hoods:['Los Feliz','Silver Lake','Larchmont Village'],
+    langs:['English','Spanish','Italian'],
+    specs:['Luxury','Architecturals','International buyers'],
+    quote:'"Silver Lake and Los Feliz are the most exciting real estate markets in California. I live here, love it here, and sell it better than anyone."',
+    phone:'+1 (323) 555-0276', avgDays:12, closedOver:'$78k avg over asking',
+  },
+];
+
+const PRO_TYPE_LABEL = { realtor:'Realtor', pm:'Property Manager', lender:'Lender', agent:"Buyer's Agent" };
+const PRO_TYPE_CSS   = { realtor:'pro-type-realtor', pm:'pro-type-pm', lender:'pro-type-lender', agent:'pro-type-agent' };
+
+let prosFilterType = 'all', prosSearchQ = '';
+
+function renderPros() {
+  const grid = document.getElementById('pros-grid');
+  const count = document.getElementById('pros-count');
+  let list = PROS_DATA.filter(p => {
+    const matchType = prosFilterType === 'all' || p.type === prosFilterType;
+    const q = prosSearchQ.toLowerCase();
+    const matchQ = !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.company.toLowerCase().includes(q) ||
+      p.hoods.join(' ').toLowerCase().includes(q) ||
+      p.specs.join(' ').toLowerCase().includes(q) ||
+      p.langs.join(' ').toLowerCase().includes(q);
+    return matchType && matchQ;
+  });
+  // propietá Choice first, then by rating
+  list.sort((a,b) => (b.nidoChoice - a.nidoChoice) || (b.rating - a.rating));
+  count.textContent = `${list.length} professional${list.length!==1?'s':''} · Silver Lake area`;
+  grid.innerHTML = list.map(p => {
+    const stars = '★'.repeat(Math.floor(p.rating)) + (p.rating % 1 >= 0.5 ? '½' : '');
+    const hoodStr = p.hoods.slice(0,2).join(', ') + (p.hoods.length > 2 ? ' +' + (p.hoods.length-2) : '');
+    const choice = p.nidoChoice ? `<div class="pro-nido-choice"><i class="ti ti-award"></i> propietá Choice</div>` : `<div class="pro-nhood"><i class="ti ti-map-pin" style="font-size:10px"></i> ${hoodStr}</div>`;
+    const stat3lbl = p.type === 'pm' ? 'Units Mgd' : p.type === 'lender' ? 'Loans Closed' : 'Transactions';
+    const stat2lbl = p.type === 'pm' ? 'Years Exp' : p.type === 'lender' ? 'Years Exp' : 'Avg Days';
+    const stat2val = p.type === 'pm' || p.type === 'lender' ? p.years + ' yrs' : (p.avgDays ? p.avgDays + 'd' : p.years + ' yrs');
+    const langIcons = p.langs.map(l => `<span class="pro-tag"><i class="ti ti-language"></i>${l}</span>`).join('');
+    const specTags = p.specs.map(s => `<span class="pro-tag"><i class="ti ti-check"></i>${s}</span>`).join('');
+    return `
+    <div class="pro-card">
+      ${choice}
+      <div class="pro-card-top">
+        <div class="pro-avatar" style="background:${p.color}">
+          ${p.initials}
+          ${p.verified ? '<div class="pro-verified"><i class="ti ti-check"></i></div>' : ''}
+        </div>
+        <div class="pro-info">
+          <div class="pro-name">
+            ${p.name}
+            <span class="pro-type-badge ${PRO_TYPE_CSS[p.type]}">${PRO_TYPE_LABEL[p.type]}</span>
+          </div>
+          <div class="pro-company"><i class="ti ti-building" style="font-size:11px"></i> ${p.company}</div>
+          <div class="pro-stars">
+            <span class="pro-star-val">${p.rating}</span>
+            <span class="pro-star-icons">${stars}</span>
+            <span class="pro-reviews-n">(${p.reviews} reviews)</span>
+          </div>
+        </div>
+      </div>
+      <div class="pro-stats">
+        <div class="pro-stat"><div class="pro-sv">${p.rating}</div><div class="pro-sl">Rating</div></div>
+        <div class="pro-stat"><div class="pro-sv">${stat2val}</div><div class="pro-sl">${stat2lbl}</div></div>
+        <div class="pro-stat"><div class="pro-sv">${p.transactions}</div><div class="pro-sl">${stat3lbl}</div></div>
+        <div class="pro-stat"><div class="pro-sv">${p.years}yr</div><div class="pro-sl">Experience</div></div>
+      </div>
+      <div class="pro-spec-tags">${specTags}${langIcons}</div>
+      <div class="pro-quote">${p.quote}</div>
+      <div class="pro-response"><i class="ti ti-clock" style="font-size:12px;color:#10b981"></i> ${p.response} &nbsp;·&nbsp; <i class="ti ti-trophy" style="font-size:12px;color:#f59e0b"></i> ${p.closedOver}</div>
+      <div class="pro-actions">
+        <button class="pa-contact"><i class="ti ti-message"></i> Contact</button>
+        <button class="pa-profile"><i class="ti ti-user"></i> View Profile</button>
+        <button class="pa-profile" style="flex:0;padding:9px 10px"><i class="ti ti-heart"></i></button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openPros() { renderPros(); document.getElementById('pros-panel').classList.add('open'); }
+function closePros() { document.getElementById('pros-panel').classList.remove('open'); }
+function setProsFilter(type, el) {
+  prosFilterType = type;
+  document.querySelectorAll('.pro-filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderPros();
+}
+function filterPros(q) { prosSearchQ = q; renderPros(); }
+
+// ─── LANGUAGE ────────────────────────────────────────────────────────────────
+let isES = false;
+const LANG = {
+  en: {
+    'nav-btn-in':'Sign in','nav-btn-list':'+ List property','nav-btn-pros-lbl':'Find Pros',
+    'search-placeholder':'Search city, address, neighborhood…',
+    't-area-label':'Silver Lake · Today',
+    't-s1':'For sale','t-s2':'Coming soon','t-s3':'For rent','t-s4':'Buyers',
+    't-f0':'All','t-f1':'For sale','t-f2':'Coming soon','t-f3':'For rent','t-f4':'Buyers',
+  },
+  es: {
+    'nav-btn-in':'Iniciar sesión','nav-btn-list':'+ Publicar propiedad','nav-btn-pros-lbl':'Ver Pros',
+    'search-placeholder':'Busca ciudad, dirección, colonia…',
+    't-area-label':'Silver Lake · Hoy',
+    't-s1':'En venta','t-s2':'Próximas','t-s3':'En renta','t-s4':'Compradores',
+    't-f0':'Todos','t-f1':'En venta','t-f2':'Próximas','t-f3':'En renta','t-f4':'Compradores',
+  }
+};
+function setLang(l){
+  isES = l==='es';
+  document.querySelectorAll('.lang-btn').forEach((b,i)=>b.classList.toggle('active',(i===0&&!isES)||(i===1&&isES)));
+  const t=LANG[l];
+  Object.keys(t).forEach(k=>{
+    const el=document.getElementById(k);
+    if(el){ if(k==='search-placeholder') searchInput.placeholder=t[k]; else el.textContent=t[k]; }
+  });
+  const sl=isES
+    ?{sell:'En Venta',soon:'Próximamente',rent:'En Renta',buyer:'Comprador Activo',sold:'Vendido'}
+    :{sell:'For Sale',soon:'Coming Soon',rent:'For Rent',buyer:'Active Buyer',sold:'Sold'};
+  Object.assign(S_LABELS,sl);
+}
+</script>
+</body>
+</html>
